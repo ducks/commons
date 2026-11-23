@@ -1,0 +1,14 @@
+what = "Record the existing Documents foundation"
+why = "Preserve the tested native-service pattern without treating it as a finished collaboration system."
+how = "Existing Rust file service and CLI, D-Bus activation, service-owned files and NixOS module."
+backup = "Preserve the repository and Documents data; disable its module if necessary."
+
+[context]
+id = "000-documents-foundation"
+status = "complete"
+depends_on = []
+branch = "feat/documents-service"
+spec = ".arf/SPEC.md"
+acceptance = ["Create/read/list and restart persistence work","Unauthorized system-bus calls are denied","Private state permissions and reboot persistence verified"]
+validation = ["make test","make lint","make vm-test"]
+evidence = "7332927; VM completed in 38.54s; /tmp/commons-documents-vm-verified.log"

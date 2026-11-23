@@ -1,0 +1,13 @@
+what = "Implement a shared Message base with user, bot and system extensions"
+why = "Message identity and lifecycle are common primitives independent of chat/forum presentation."
+how = "Persist universal message fields once, validate versioned extension payloads, and implement send/read/edit/tombstone/history with server ordering, idempotency and revision checks. Reject cross-conversation reply references."
+backup = "Keep written data and supported readers; disable affected mutation paths rather than downgrading through an incompatible schema."
+
+[context]
+id = "003-messages"
+status = "pending"
+depends_on = ["002-conversations"]
+branch = "feat/extensible-messages"
+spec = ".arf/SPEC.md"
+acceptance = ["User, bot and system messages can appear in either conversation kind","Authenticated callers cannot spoof another principal or message kind","Concurrent sends receive unique stable positions","Identical retries return the original message; key reuse with different content fails","Stale edits conflict, tombstones retain position and hidden bodies are not exposed to normal readers","Unsupported kinds have a stable fallback representation"]
+validation = ["Real PostgreSQL concurrent send/idempotency/edit tests","Human-to-bot/system spoofing and history authorization tests","Malformed payload, size limit and cross-conversation reply tests"]

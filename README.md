@@ -52,3 +52,13 @@ Listings are not paginated yet.
 Run `make vm-test` to exercise real NixOS D-Bus activation, allowed and
 denied users, private storage, reactivation and persistence across reboot.
 Requires Nix and KVM. No host services or accounts are installed by the test.
+
+## Product plan
+
+The next focus is users, shared extensible messages, chat, forums and settings.
+Commons is an independent product with no Discourse compatibility requirement.
+
+See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
+[.arf/ROADMAP.md](.arf/ROADMAP.md) for implementation slices, and
+[.arf/README.md](.arf/README.md) for the in-repository ARF workflow.
+Those collaboration features are planned; only Documents is implemented.

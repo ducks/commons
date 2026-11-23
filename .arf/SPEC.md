@@ -1,0 +1,368 @@
+# Commons: collaboration on Linux
+
+Status: proposed implementation plan, 2026-11-23.
+Only the Documents foundation is implemented today.
+
+## 1. Product and first milestone
+
+Commons is its own Linux-based content and collaboration product. It is not
+a Discourse rewrite or a compatibility layer. Discourse and discourse-rs are
+behavioral references; neither their schema nor their code is a requirement.
+
+First milestone: two actual Linux users can exchange chat messages, create
+and reply to a forum topic, and change their own settings through a desktop
+client. Access rules, restart recovery and reconnect behavior must work.
+
+Chat, forums, users and settings are the priority. Documents remains a working
+example and independent service, not a prerequisite for collaboration.
+
+The alpha is a local, multi-user NixOS system. Separate user sessions can
+run clients against the same services. Remote desktop access may be used to
+exercise those sessions, but a browser login or public network API is not
+part of this milestone. This scope must be visible in release documentation:
+a local alpha is not yet an internet-accessible community platform.
+
+## 2. Boundaries
+
+In scope:
+- Stable application principals bound explicitly to Linux identities.
+- Extensible messages, conversations, membership and permissions.
+- Chat channels and forum topics sharing message operations and persistence.
+- Durable delivery catch-up, read positions and limited transient presence.
+- Profiles, avatar selection from built-in choices, timezone and preferences.
+- A Tauri desktop host with Svelte, TypeScript and CSS views.
+- CLI access, NixOS integration, real integration tests and a reproducible demo.
+
+Deferred:
+- Discourse import, compatibility APIs and feature parity.
+- Remote registration, passwords, OAuth, public HTTP APIs and federation.
+- Voice/video, deployments, LMS and a generic service generator.
+- A custom compositor, desktop environment or distribution installer.
+- File uploads, linked document attachments, full-text search and reactions.
+- Arbitrary third-party message schemas or executable plugins.
+- Live collaborative document editing, end-to-end encryption and mobile apps.
+- Executing arbitrary bot code. A test bot proves message provenance only.
+
+No existing DiscourseOS code, data or accounts are silently migrated.
+
+## 3. Runtime architecture
+
+Use Linux facilities for process lifecycle, local identities, service
+isolation and communication. Use PostgreSQL for relational collaboration
+data. OS-native does not mean one file for every application object.
+
+Initial service boundaries:
+- Documents: the existing private file service, unchanged by this roadmap.
+- Collaboration: one Rust service owning principals/profiles, conversations,
+  messages, permissions, revisions, read positions and durable events.
+- Desktop: a user-session Tauri application, not a privileged system service.
+- CLI: another client of the same collaboration interface.
+
+Chat and Forum are product views/modules, not separate daemons or duplicated
+message backends. This keeps authorization and writes in one transaction.
+Extract another service only when independent ownership or lifecycle justifies
+the extra authentication, failure handling and consistency work.
+
+Proposed workspace additions, not files that already exist:
+
+```text
+applications/
+  documents/                         existing service and CLI
+  collaboration/
+    Cargo.toml
+    src/lib.rs                       domain modules and application operations
+    src/main.rs                      service entry point
+    src/bin/commonsctl.rs            CLI
+    migrations/
+  desktop/
+    src/                            Svelte/TypeScript/CSS
+    src-tauri/                      Rust host and narrow Tauri commands
+crates/
+  collaboration-api/                versioned transport types and client bindings
+nix/modules/
+  collaboration.nix
+  desktop.nix
+tests/
+  collaboration/
+  desktop/
+```
+
+Do not require the service to depend on the desktop/webview toolchain.
+
+Local path: Svelte -> named Tauri command -> Rust host -> system D-Bus ->
+Collaboration -> PostgreSQL. The CLI uses the same D-Bus operations.
+No generic shell execution or arbitrary D-Bus proxy command in the UI.
+
+The service runs under a dedicated non-login account, with private state,
+minimal systemd privileges and a local database connection. The NixOS module
+owns installation and credentials/configuration. Administrators provision
+human accounts through normal OS administration. The profile page cannot
+create Unix users, change passwords, run sudo or change group memberships.
+
+## 4. Identity and authorization
+
+An application principal has an opaque stable ID, a kind (human, bot, system),
+and active/disabled status. A human binding records the provisioned Linux
+account and UID. Resolve the caller from the authenticated D-Bus connection,
+never an author ID or UID supplied in a request.
+
+Binding is explicit administrative provisioning, not automatic on first call.
+Record retired bindings and reject UID/account reassignment until an explicit
+administrative rebind. Linux cannot distinguish a deleted and recreated account
+with the same numeric UID by itself. Account removal/reuse must include Commons
+deprovisioning; detect configuration inconsistencies and fail closed. Do not
+claim that UID authentication alone solves account lifecycle.
+
+Linux groups govern coarse eligibility to use Collaboration. Conversation
+memberships and roles govern individual content access. A service account
+speaking to PostgreSQL represents the service, not the original human:
+the service must enforce application permissions on every operation.
+
+Roles:
+- System administrator: provisions bindings and bootstrap configuration.
+- Conversation owner/moderator: manages membership and moderation in that scope.
+- Member: reads and contributes where permitted.
+- Disabled principal/nonmember: denied.
+
+No anonymous or automatically world-readable conversations in the alpha.
+A forum space owns membership inherited by its topics. Chat channels have
+their own membership. Topic-specific membership overrides are deferred.
+
+Membership changes take effect for subsequent reads/writes/delivery, including
+already connected clients. Previously delivered data cannot be recalled.
+Recheck membership when delivering events; invalidate local cached views on
+access loss. Error responses must not reveal private titles or message bodies.
+
+System administrators can control the machine and database; this is not a
+security boundary against root. Client UI hiding is never authorization.
+
+## 5. Shared message model
+
+Message type and conversation kind are independent. A BotMessage can be in
+a chat channel or a forum topic. Do not encode "chat message" and "forum post"
+as unrelated base objects.
+
+Illustrative Rust composition, not a frozen wire schema:
+
+```rust
+struct MessageBase {
+    id: MessageId,
+    conversation_id: ConversationId,
+    author: PrincipalId,
+    position: u64,
+    created_at: Timestamp,
+    revision: u64,
+}
+
+struct UserMessage {
+    base: MessageBase,
+    content: TextContent,
+}
+
+struct BotMessage {
+    base: MessageBase,
+    content: TextContent,
+    invocation_id: Option<InvocationId>,
+}
+
+struct SystemMessage {
+    base: MessageBase,
+    event: SystemEvent,
+}
+
+enum Message {
+    User(UserMessage),
+    Bot(BotMessage),
+    System(SystemMessage),
+}
+```
+
+The base contains universal identity, ordering and lifecycle properties.
+Bodies belong to extensions: a system event can be rendered without storing
+invented prose or assuming a human author. Rust composition/tagged variants
+provide extension without class inheritance.
+
+Persist shared fields once in a messages table. Store versioned, validated
+type-specific payloads with an explicit kind. JSONB is acceptable for those
+payloads; unvalidated arbitrary metadata is not. Fields that need uniqueness,
+relationships or frequent filtering belong in relational columns/tables.
+
+Human and bot sends use distinct validated operations. The caller's binding
+determines authorship. A human cannot impersonate a bot or system principal.
+Only internal domain transitions create SystemMessages, in the same transaction
+as the action. Bot credentials are dedicated OS identities, not display labels.
+
+Adding a message kind requires a registered schema, validation, migration or
+compatibility policy, safe rendering and permissions tests. Older clients render
+an explicit unsupported-message placeholder rather than dropping the position
+or interpreting unknown payloads as HTML.
+
+Conversation kind (channel/topic) supplies behavior and context. Shared operations
+cover send, fetch, edit, tombstone, history and read position. Type rules decide
+which operations are legal: human authors can edit their own eligible messages;
+bot principals may edit their own content; generated system events are immutable.
+Moderators may hide content with an attributable moderation event.
+
+## 6. Conversation and persistence contracts
+
+Core records:
+- principals, Linux bindings, profile/settings with revision.
+- conversations with channel/topic kind and next-message position.
+- forum spaces and topic metadata (title, space, open/closed status).
+- memberships/roles, with forum-topic access inherited from its space.
+- messages, immutable message revisions and tombstones.
+- per-user conversation read positions.
+- request idempotency records and durable change events.
+
+A channel and topic share message storage. Forum title/category-style organization
+does not get squeezed into MessageBase. A topic's opening contribution is its first
+message. Replies point to a message in the same conversation; cross-conversation
+reply references are rejected. Nested visual threading is deferred.
+
+Ordering uses server-assigned per-conversation positions, not client clocks.
+Allocate positions and insert messages transactionally, with unique constraints.
+Positions never change on editing or deletion. Gaps are permitted; clients must
+not infer missing access or corruption solely from a gap.
+
+Creation accepts a caller-scoped idempotency key. A retried identical operation
+returns the original result; reusing its key for a different payload is an error.
+Retain keys for the lifetime of the alpha data set. A later retention policy
+requires an explicit retry window. Editing requires expected revision and returns
+a conflict with an authorized current revision; never silently overwrite.
+
+Message content is versioned Markdown source. Rendering escapes raw HTML and
+restricts links. Never execute stored content or fetch arbitrary remote media.
+An edit preserves history. A deletion leaves a tombstone at the same position,
+with normal readers unable to retrieve the old body through history/events.
+Restricted moderation/audit access is explicit; physical erasure is deferred.
+
+PostgreSQL schema migrations are ordered and checked at startup. Fail closed
+when the binary does not support the schema. Do not promise binary rollback
+after an incompatible migration; restoration uses a matching backup and release.
+
+Initial operational limits are configuration, not assumptions about hardware:
+message bytes, page size, event batch size, per-principal send rate, connection
+count and presence timeout. Choose documented conservative defaults in the
+implementation and test small limits. No unbounded history or fan-out buffers.
+
+## 7. Local API and live delivery
+
+Start with a versioned D-Bus interface such as org.commons.Collaboration1.
+Specify typed request/results and stable errors before desktop integration.
+Indicative operations, finalized in slice 002/003:
+- GetCurrentUser, Get/UpdateOwnProfile, Get/UpdateOwnPreferences.
+- ListConversations, CreateChannel, CreateTopic, ManageMembership.
+- ListMessages, SendUserMessage, SendBotMessage, EditMessage, HideMessage.
+- MarkRead, FetchChanges, SetPresence, SetTyping.
+
+Errors distinguish invalid input, unauthorized/unavailable resource, conflict,
+rate limit, unsupported version and transient failure without leaking private data.
+Opaque pagination cursors are validated against caller, resource and filters.
+
+D-Bus notifications are wakeups, not a durable queue. Commit mutations and event
+records in one database transaction. Clients fetch authorized changes using a
+durable cursor, then reconcile their view. Disconnects/restarts must not lose
+accepted messages; events may be processed more than once.
+
+Do not broadcast private message bodies, private titles or resource identifiers
+in unrestricted bus signals. Use directed notifications to authenticated connected
+clients, or a payload-free wakeup plus authorization-filtered fetching. Recheck
+access during catch-up and immediately before delivery.
+
+Event cursors and message positions are distinct. Revoked conversations require
+cache invalidation even when their content is no longer readable. The event API
+must represent an authorized access-loss marker without leaking new content.
+If a cursor predates retention, return resync-required; the client rebuilds only
+its currently authorized state. Read positions are monotonic per user/conversation.
+
+Presence and typing are bounded, ephemeral, expire without a clean disconnect,
+and are visible only to authorized conversation participants. They do not create
+messages or durable history. Notifications/preferences must not change access.
+
+## 8. Desktop experience and settings
+
+One Tauri application initially, with Chat, Forum and Settings sections.
+Use Svelte/TypeScript/CSS for the UI and a narrow Rust host for service calls.
+A conventional desktop window, keyboard navigation, selectable text, readable
+contrast and clear focus states matter more than a simulated desktop inside it.
+
+Chat: channel list, message timeline, composer, unread state, reconnect indicator,
+typing/presence where authorized. Forum: space/topic lists, topic creation,
+opening message/replies, closed-topic behavior and unread state.
+Both share message renderers for user/bot/system variants, with distinct
+authorship badges that are not derived from editable display names.
+
+Settings: own display name, built-in avatar choice, IANA timezone, theme,
+notification level (all/mentions/none), per-conversation mute and read behavior
+where defined. Keep identifiers immutable through the settings UI. Server-side
+profile and notification settings persist in PostgreSQL; window geometry and
+device theme override can remain local. Settings use revision checks.
+
+For the first alpha, notification preferences drive in-app indicators/toasts
+and badges; desktop system notifications, email and push are deferred.
+Define exactly what each preference changes and test it. Do not offer inert
+controls. Mention detection resolves explicit principal references, not merely
+arbitrary text matching against display names.
+
+Test the frontend with fixtures for rendering, but require native integration
+tests through the actual Tauri host and actual service. Browser-only Playwright
+tests do not demonstrate desktop IPC, permissions or packaging.
+
+## 9. Validation and alpha acceptance
+
+Use focused domain tests for invariants; real PostgreSQL tests for transactions,
+concurrency, migrations and pagination; real D-Bus tests for caller identity;
+and NixOS VM tests for installation, activation, privileges and restart recovery.
+
+Required adversarial cases:
+- Caller-supplied author, bot/system spoofing and UID binding conflicts.
+- Nonmember reads/writes, inaccessible history, membership revocation while online.
+- Concurrent sends, retried requests, conflicting edits and topic closure races.
+- Private data leakage through signals, errors, pagination or change catch-up.
+- Restart between database commit and notification; expired event cursors.
+- Unsafe Markdown/links, unknown message kinds and stale settings forms.
+
+Alpha demonstration uses two distinct Linux users and a dedicated test bot:
+1. Provision both users, a shared channel and forum space.
+2. Exchange chat messages and show bot/system variants truthfully.
+3. Create a topic and reply using the same shared message machinery.
+4. Edit with conflict detection, mark read and change settings.
+5. Disconnect/reconnect a client and restart the service without losing messages.
+6. Revoke one user's access; reject subsequent calls and clear affected views.
+7. Reboot, then verify persistence and preferences.
+8. Capture desktop screenshots at two window sizes and with non-default settings.
+9. Restore the collaboration database backup into a fresh VM and verify bindings.
+
+A successful Documents test is not evidence that any of these collaboration
+features exist. Record commands, outcomes and commit IDs per completed slice.
+
+## 10. Operations and delivery
+
+NixOS is the first packaged/tested environment. PostgreSQL and D-Bus remain local.
+No daemon runs as root merely to act as its users. Credentials never enter UI
+bundles, logs or source control. Log operation IDs and failures, not message bodies.
+
+Expose service readiness and actionable schema/configuration failures. Define
+database backup/restore and binding reconciliation before declaring the alpha
+ready. Existing Documents files are a separate backup domain; no whole-system
+backup guarantee is implied.
+
+Develop one slice per feature branch from main. Test it, commit through nix-shell
+with hooks enabled, merge --no-ff, then begin the next branch. Release cuts use
+YYYYMMDD tags and the same branch/merge discipline. No push/publish is implied
+by this specification.
+
+## 11. Risks and decisions to prove
+
+- Linux user bindings fit this local alpha; remote identity remains a separate
+  future design. Do not force public community users to be login accounts.
+- The shared model must support real chat/forum behavior without a giant bag of
+  nullable fields. Prove bot/system rendering and forum metadata separately.
+- D-Bus live delivery is a transport choice to validate with measured traffic,
+  not an assertion that desktop IPC automatically handles internet-scale chat.
+- Tauri introduces a webview toolchain and native testing requirements. Verify a
+  packaged client early in slice 008 before polishing all views.
+- PostgreSQL is proposed for transactional relational state. If measured
+  deployment constraints justify a different store, revise this plan explicitly.
+- Full attachments, public access, advanced moderation and search remain future
+  work; do not expand an implementation slice silently to include them.

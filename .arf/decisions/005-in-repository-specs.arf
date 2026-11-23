@@ -1,0 +1,9 @@
+what = "Track ARF specs directly in the Commons repository"
+why = "The user explicitly wants ordinary feature branches and .arf files, not an orphan metadata branch."
+how = "Commit .arf documentation, task records and decisions alongside code. Use read-only arf spec commands without initialization."
+backup = "All planning files remain ordinary readable Markdown/TOML if the CLI changes."
+
+[context]
+status = "proposed"
+plan = "commons-collaboration-alpha"
+spec = ".arf/SPEC.md"

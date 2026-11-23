@@ -1,0 +1,13 @@
+what = "Add durable change catch-up and per-user read positions"
+why = "Signals alone lose changes during disconnects and must not leak private content."
+how = "Commit durable events with mutations, implement filtered cursor catch-up, access-loss markers, bounded batches and resync-required. Add safe wakeups and monotonic read positions."
+backup = "Fall back to authorized paginated refresh while retaining the event log and cursors."
+
+[context]
+id = "004-delivery"
+status = "pending"
+depends_on = ["003-messages"]
+branch = "feat/durable-delivery"
+spec = ".arf/SPEC.md"
+acceptance = ["A committed message remains discoverable after failure before notification","Reconnect recovers missed authorized changes without duplicate UI entries","Revoked callers receive no newly private content and clear cached conversation state","Expired cursors require an explicit authorized resync","Signals and errors contain no private payload leakage","One user's read state does not change another's"]
+validation = ["Crash/restart between commit and notify with real processes","Reconnect/revocation/event-retention integration tests","Unauthorized bus listener checks and configured small-batch tests"]

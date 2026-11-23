@@ -1,0 +1,13 @@
+what = "Build chat workflows on the shared message foundation"
+why = "Channel behavior should reuse messages rather than become a separate persistence system."
+how = "Expose channel history/composition, unread summaries and explicit mentions through CLI/API. Add bounded ephemeral presence and typing with expiry and membership checks."
+backup = "Disable ephemeral features independently; preserve all durable messages and read positions."
+
+[context]
+id = "005-chat"
+status = "pending"
+depends_on = ["004-delivery"]
+branch = "feat/chat-workflows"
+spec = ".arf/SPEC.md"
+acceptance = ["Two users exchange messages and catch up after disconnect","User/bot/system variants use the same stored message operations","Presence expires after an unclean disconnect","Typing/presence is visible only to allowed channel participants","Unread and mention summaries respect membership and configured limits"]
+validation = ["Two-user CLI integration on real D-Bus/PostgreSQL","Presence timeout, revocation and bounded-state tests","Unread/read-position and explicit-mention behavior tests"]

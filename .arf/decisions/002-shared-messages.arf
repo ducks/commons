@@ -1,0 +1,9 @@
+what = "Share an extensible message model across chat and forum"
+why = "Authorship, ordering and lifecycle are common, while bot/system/user payloads carry distinct semantics."
+how = "Use Rust composition and tagged variants with a universal base and validated versioned extensions; keep topic metadata outside the message."
+backup = "Revise extension boundaries when real behavior requires it; preserve stable IDs and migration compatibility."
+
+[context]
+status = "proposed"
+plan = "commons-collaboration-alpha"
+spec = ".arf/SPEC.md"

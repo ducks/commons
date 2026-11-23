@@ -1,0 +1,13 @@
+what = "Define conversations, forum spaces and access rules"
+why = "Chat and forums need a shared authorization boundary without duplicating membership logic."
+how = "Implement channel/topic conversations, spaces, scoped roles, explicit memberships and cursor-paginated listing. Topics inherit space access. Freeze version-one request/error shapes in the API crate."
+backup = "Disable creation endpoints while preserving data; revert additive behavior only when schema-compatible."
+
+[context]
+id = "002-conversations"
+status = "pending"
+depends_on = ["001-identities"]
+branch = "feat/conversation-access"
+spec = ".arf/SPEC.md"
+acceptance = ["Authorized members create/list/read allowed conversations","Nonmembers cannot discover private metadata through errors or pagination","Only scoped owners/moderators manage membership","Revocation affects subsequent reads and writes from existing connections","Topic access follows space membership and cannot silently diverge"]
+validation = ["Permission matrix against real database and D-Bus","Membership update versus read/write transaction tests","Pagination with invalid and cross-resource cursors"]

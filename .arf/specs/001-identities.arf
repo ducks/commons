@@ -1,0 +1,13 @@
+what = "Add the collaboration runtime and explicit Linux identity bindings"
+why = "Local identity must be trustworthy before any shared content is exposed."
+how = "Create applications/collaboration and versioned API crate, PostgreSQL migrations, NixOS unit and administrative binding workflow. Resolve D-Bus callers to stable principals; expose current-user/readiness CLI operations."
+backup = "Disable the new service and retain its database. Restore a matching schema backup if migration recovery is needed."
+
+[context]
+id = "001-identities"
+status = "pending"
+depends_on = []
+branch = "feat/collaboration-identities"
+spec = ".arf/SPEC.md"
+acceptance = ["Two distinct Linux users resolve to distinct stable human principals","Request data cannot override authenticated identity","Disabled and unbound callers are denied","UID/account reuse conflicts require explicit administrative resolution","Service uses a dedicated non-root account and a supported database schema"]
+validation = ["Real PostgreSQL migrations including incompatible-schema rejection","Real D-Bus caller identity tests under separate users","NixOS activation, disabled binding and reboot tests"]

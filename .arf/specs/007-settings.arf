@@ -1,0 +1,13 @@
+what = "Add persistent profiles and effective user settings"
+why = "Users need a personal experience without allowing profile settings to alter OS privileges."
+how = "Implement own-profile and preference endpoints with revision checks. Include display name, built-in avatar, timezone, notification level and conversation mute. Define in-app mention/unread behavior."
+backup = "Retain saved preferences; revert presentation changes without changing identity bindings."
+
+[context]
+id = "007-settings"
+status = "pending"
+depends_on = ["005-chat","006-forum"]
+branch = "feat/user-settings"
+spec = ".arf/SPEC.md"
+acceptance = ["A user edits only their own profile/preferences","Principal IDs, Linux bindings and group membership cannot be edited through settings","Invalid timezones/avatar choices and stale revisions are rejected","Preferences persist across service restart and affect actual in-app notification decisions","Display names cannot confer bot/system provenance"]
+validation = ["Unauthorized other-user updates and immutable-field tests","Real persistence and optimistic conflict tests","Preference behavior matrix for all/mentions/none and mute"]

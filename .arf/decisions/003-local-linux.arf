@@ -1,0 +1,9 @@
+what = "Start with local Linux identities and one collaboration service"
+why = "This proves native integration without immediately adding remote login or distributed authorization."
+how = "Resolve D-Bus callers, explicitly bind stable principals, use Linux groups for eligibility and database membership for content access."
+backup = "Defer remote access until a separately reviewed authenticated gateway design exists."
+
+[context]
+status = "proposed"
+plan = "commons-collaboration-alpha"
+spec = ".arf/SPEC.md"
