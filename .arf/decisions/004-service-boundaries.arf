@@ -1,0 +1,9 @@
+what = "Keep chat, forum and profiles in one transactional service initially"
+why = "Separate UI applications do not justify duplicated stores or cross-service transactions."
+how = "One PostgreSQL owner implements shared operations; Documents remains separate. Desktop and CLI are unprivileged consumers."
+backup = "Extract domains only with demonstrated lifecycle/ownership benefits and explicit API/migration plans."
+
+[context]
+status = "proposed"
+plan = "commons-collaboration-alpha"
+spec = ".arf/SPEC.md"

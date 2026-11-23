@@ -1,0 +1,9 @@
+what = "Build Commons as an independent product"
+why = "Compatibility requirements would constrain the Linux-native application and message model before its value is proven."
+how = "Use Discourse behavior as reference only; preserve discourse-os and discourse-rs without importing their schemas."
+backup = "Reconsider individual reused components on their merits without imposing whole-product parity."
+
+[context]
+status = "proposed"
+plan = "commons-collaboration-alpha"
+spec = ".arf/SPEC.md"

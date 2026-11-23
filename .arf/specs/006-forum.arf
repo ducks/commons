@@ -1,0 +1,13 @@
+what = "Build forum topics and moderation on shared conversations/messages"
+why = "Forum organization and workflow should add behavior without duplicating chat message machinery."
+how = "Implement spaces, topic titles, first-message creation, replies, ordering, open/closed transitions and scoped hiding. Closing/hiding creates attributable system events."
+backup = "Disable new forum mutation paths while preserving shared messages and topic metadata."
+
+[context]
+id = "006-forum"
+status = "pending"
+depends_on = ["004-delivery"]
+branch = "feat/forum-workflows"
+spec = ".arf/SPEC.md"
+acceptance = ["Creating a topic and opening message is atomic","Replies use the same message table and validation as chat","Closed topics reject ordinary replies including a closure/send race","Only authorized moderators can hide content or change protected state","Topic lists and reply navigation are paginated and respect space permissions"]
+validation = ["Real database transaction failure and closure race tests","Two-user topic/reply workflow","Moderation role and private-space listing tests"]

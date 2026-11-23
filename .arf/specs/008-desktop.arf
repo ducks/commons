@@ -1,0 +1,13 @@
+what = "Add a Tauri desktop client with Svelte chat, forum and settings views"
+why = "A real desktop client makes the shared services useful without turning the UI into an authorization boundary."
+how = "First package a minimal native Tauri-to-D-Bus window in NixOS. Then build shared message renderers, chat/forum workflows and settings. Restrict host commands, escape content and handle pending/conflict/reconnect/access-loss states."
+backup = "Keep CLI access available; disable the desktop package if native integration fails."
+
+[context]
+id = "008-desktop"
+status = "pending"
+depends_on = ["005-chat","006-forum","007-settings"]
+branch = "feat/collaboration-desktop"
+spec = ".arf/SPEC.md"
+acceptance = ["Packaged native application launches from a desktop entry and calls the real service","Two user sessions can chat, create/reply to topics and save settings","Host commands cannot execute arbitrary shell commands or impersonate callers","Unsafe content and unsupported message types render safely","Access loss clears affected cached views and blocks further content display","Keyboard navigation, focus, narrow windows and non-default settings are exercised"]
+validation = ["Frontend rendering tests including hostile content and unknown variants","Native Tauri host/service integration, not only browser fixtures","Real desktop screenshots at two sizes with changed settings and disconnected state"]
