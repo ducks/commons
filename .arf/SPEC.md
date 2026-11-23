@@ -1,7 +1,8 @@
 # Commons: collaboration on Linux
 
-Status: proposed implementation plan, 2026-11-23.
-Only the Documents foundation is implemented today.
+Status: implementation plan, updated 2026-11-23.
+Documents and the collaboration identity/runtime foundation are implemented.
+Conversations, messages, profiles/settings and desktop UI remain planned.
 
 ## 1. Product and first milestone
 
@@ -63,7 +64,8 @@ message backends. This keeps authorization and writes in one transaction.
 Extract another service only when independent ownership or lifecycle justifies
 the extra authentication, failure handling and consistency work.
 
-Proposed workspace additions, not files that already exist:
+Workspace layout: documents, collaboration, collaboration-api and the
+collaboration NixOS module exist; desktop entries below remain proposed:
 
 ```text
 applications/
@@ -98,6 +100,12 @@ minimal systemd privileges and a local database connection. The NixOS module
 owns installation and credentials/configuration. Administrators provision
 human accounts through normal OS administration. The profile page cannot
 create Unix users, change passwords, run sudo or change group memberships.
+
+Slice 001 provides org.commons.Collaboration1 GetCurrentUser and Ready, plus
+root-only BindUser, DisableUser and RebindUser operations. Rebind requires a
+disabled principal and its expected previous UID. Historical account/UID
+reservations remain attached to the same principal. See the service guide at
+applications/collaboration/README.md for provisioning and failure behavior.
 
 ## 4. Identity and authorization
 
