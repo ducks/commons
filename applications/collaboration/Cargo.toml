@@ -1,0 +1,15 @@
+[package]
+name = "commons-collaboration"
+version = "20261123.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+commons-collaboration-api = { path = "../../crates/collaboration-api" }
+clap = { version = "4", features = ["derive", "env"] }
+nix = { version = "0.30", features = ["user"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync"] }
+tokio-postgres = "0.7"
+uuid = { version = "1", features = ["v4"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }

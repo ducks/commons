@@ -5,7 +5,11 @@ backup = "Disable the new service and retain its database. Restore a matching sc
 
 [context]
 id = "001-identities"
-status = "pending"
+status = "complete"
+implementation_commit = "f035605fc3630843ce502b31279dd9eb2627953e"
+evidence = "make test and make lint passed. Collaboration NixOS VM passed in 144.02s: real PostgreSQL migration rollback/schema rejection, D-Bus identity, authorization, account conflicts and explicit rebind, database recovery and reboot persistence. Documents VM regression passed in 35.25s. Final cached VM verification and lint exited successfully."
+validation_logs = ["/tmp/commons-identities-checks.log", "/tmp/commons-identities-vm-verified.log", "/tmp/commons-identities-documents-regression.log", "/tmp/commons-identities-final-checks.log"]
+limitations = ["Human local principals only; bot/system provisioning remains in the message slice", "Identical Linux account name and UID recreation is not detectable; disable access before reuse", "One serialized database connection; no pooling or throughput claim"]
 depends_on = []
 branch = "feat/collaboration-identities"
 spec = ".arf/SPEC.md"

@@ -1,10 +1,12 @@
-{ pkgs }:
+{ pkgs, application ? "commons-documents" }:
 pkgs.rustPlatform.buildRustPackage {
-  pname = "commons-documents";
+  pname = application;
   version = "20261123";
   src = pkgs.lib.fileset.toSource {
     root = ../.;
-    fileset = pkgs.lib.fileset.unions [ ../Cargo.toml ../Cargo.lock ../applications ];
+    fileset = pkgs.lib.fileset.unions [ ../Cargo.toml ../Cargo.lock ../applications ../crates ];
   };
   cargoLock.lockFile = ../Cargo.lock;
+  cargoBuildFlags = [ "-p" application ];
+  cargoTestFlags = [ "-p" application ];
 }

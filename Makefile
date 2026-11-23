@@ -16,3 +16,7 @@ install-hooks:
 .PHONY: vm-test
 vm-test:
 	nix-build nix/test.nix -o result-test
+
+.PHONY: collaboration-vm-test
+collaboration-vm-test:
+	nix-build nix/collaboration-test.nix -o result-collaboration-test

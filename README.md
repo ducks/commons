@@ -61,4 +61,13 @@ Commons is an independent product with no Discourse compatibility requirement.
 See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
 [.arf/ROADMAP.md](.arf/ROADMAP.md) for implementation slices, and
 [.arf/README.md](.arf/README.md) for the in-repository ARF workflow.
-Those collaboration features are planned; only Documents is implemented.
+Documents and the collaboration identity foundation are implemented. Chat,
+forums, profiles/settings and the desktop client remain planned.
+
+## Collaboration identity service
+
+The first collaboration slice is implemented: Linux principal bindings,
+administrative disable/rebind, current-user lookup and database readiness.
+See [the service guide](applications/collaboration/README.md) for provisioning
+and lifecycle constraints. Run `make collaboration-vm-test` for its real
+PostgreSQL, D-Bus and NixOS checks.

@@ -1,0 +1,100 @@
+# Collaboration identity foundation
+
+This slice provides local human identity, service readiness and administrative
+binding. Conversations, messages, profiles and desktop UI remain pending.
+
+Import `nix/modules/collaboration.nix` and enable:
+
+```nix
+services.commons.collaboration.enable = true;
+users.users.alice.extraGroups = [ "commons-members" ];
+```
+
+The module provisions a non-login service user, private PostgreSQL database,
+local peer authentication and D-Bus activation. It does not provision human
+accounts or automatically bind every eligible user.
+
+## Provisioning and use
+
+As root:
+
+```sh
+commonsctl ready
+commonsctl bind-user alice
+```
+
+Binding returns JSON containing an opaque principal UUID, Linux account name
+and UID. Repeating an enabled, unchanged binding returns the same identity.
+The user can then run:
+
+```sh
+commonsctl whoami
+commonsctl ready
+```
+
+GetCurrentUser has no caller-supplied identity argument. The service asks the
+system bus for the sender's authenticated UID and checks the current NSS
+account, current group membership and enabled database binding for each call.
+Readiness returns supported schema version 1, after a database query; it is
+available to root or a currently bound eligible user.
+
+## Disable and rebind
+
+Before removing or changing a Linux account, root must disable its principal:
+
+```sh
+commonsctl disable-user PRINCIPAL_UUID
+```
+
+Disabled bindings cannot be silently re-enabled by bind-user. After deliberately
+changing the OS account, explicitly rebind with the prior UID:
+
+```sh
+commonsctl rebind-user PRINCIPAL_UUID NEW_ACCOUNT EXPECTED_OLD_UID
+```
+
+The principal must be disabled, its stored UID must match the expected value,
+and the new account must belong to commons-members. This preserves the principal
+ID. The same operation can explicitly re-enable an unchanged account.
+
+All previously used account names and UIDs remain reserved to their original
+principal. Rebinding cannot transfer another principal's reserved identity.
+No automatic reservation deletion or reassignment is implemented.
+
+Linux cannot identify a newly recreated account that has exactly the same UID
+and name as its predecessor. Administrators must disable Commons access before
+account deletion/reuse. Historical reservations detect conflicting associations,
+not invisible account recreation. Root controls this machine and is trusted.
+
+D-Bus may activate the service for a caller whose subsequent request is denied.
+Group access alone is insufficient: an enabled explicit principal is required.
+Membership changes are rechecked through NSS, not cached solely on the bus.
+
+## Persistence and failures
+
+The service exclusively owns database `commons-collaboration`. Peer authentication
+allows its matching service account; other local database roles are rejected for
+this database. The module does not enable PostgreSQL TCP listening.
+
+The first startup creates schema version 1 in a transaction under a database
+advisory lock. A partial migration rolls back. Unknown versions, including zero,
+fail startup rather than altering the database. Repeated startup at version 1
+does not recreate or replace identities.
+
+Database connection loss exits the process so systemd can restart it; requests
+during recovery fail explicitly. PostgreSQL remains authoritative. Do not
+downgrade across schema changes without a compatible database backup.
+
+The initial implementation serializes operations on one database connection.
+There is no pooling or performance claim yet. Service account credentials are
+not human identities, and clients never receive database access.
+
+## Validation
+
+`make collaboration-vm-test` boots real NixOS, PostgreSQL and D-Bus. It checks
+migration rollback, schema rejection, two users, unbound/disabled/nonmember
+denial, spoofed calls, root-only administration, identity conflicts, explicit
+rebind, historical reservations, database failure recovery and reboot persistence.
+
+`make test` checks the workspace and Documents regression tests. It does not
+substitute for the identity VM test.
