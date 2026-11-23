@@ -1,0 +1,9 @@
+[package]
+name = "commons-collaboration-api"
+version = "20261123.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
