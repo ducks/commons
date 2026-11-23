@@ -1,0 +1,11 @@
+[package]
+name = "commons-documents"
+version = "20261123.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }

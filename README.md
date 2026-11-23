@@ -12,3 +12,43 @@ experiment remains in ../discourse-os; its features have not been migrated here.
 ## Development
 
 Enter `nix-shell`, then use `make test`, `make lint` and `make install-hooks`.
+
+## Documents
+
+`applications/documents` is one Cargo package with:
+- `src/lib.rs`: file operations and the `org.commons.Documents1` interface.
+- `src/main.rs`: the `commons-documents` D-Bus service.
+- `src/bin/documentsctl.rs`: its CLI client.
+
+Import `nix/modules/documents.nix` and enable
+`services.commons.documents.enable = true;`. Add permitted local users to
+the `commons-documents` supplementary group, then start a new login session.
+
+The first CLI call activates the service:
+
+```sh
+printf 'Hello from Commons\n' | documentsctl create welcome.txt
+documentsctl list
+documentsctl read welcome.txt
+```
+
+Documents are service-owned ordinary files in `/var/lib/commons-documents`.
+The directory is 0700 and documents are 0600. Group members access the
+shared library through D-Bus, not directly through the filesystem.
+Root also has access. The system bus enforces membership; session mode is
+only for isolated development and does not exercise the system bus policy.
+An unauthorized client may trigger D-Bus activation, but cannot execute
+document operations. Activation itself is not treated as privileged.
+
+This first slice supports immutable creation, reading and listing, with a
+1 MiB UTF-8 document limit and simple names. Creation never replaces an
+existing document and synchronizes the file and containing directory.
+A failure after publication can leave the document present; inspect it
+before retrying. Storage must remain private to the service account.
+It is not yet a multi-tenant document system: no per-document ACLs, editing,
+revision history, remote authentication, attachment sharing or graphical UI.
+Listings are not paginated yet.
+
+Run `make vm-test` to exercise real NixOS D-Bus activation, allowed and
+denied users, private storage, reactivation and persistence across reboot.
+Requires Nix and KVM. No host services or accounts are installed by the test.
