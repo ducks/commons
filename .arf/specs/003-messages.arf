@@ -5,7 +5,11 @@ backup = "Keep written data and supported readers; disable affected mutation pat
 
 [context]
 id = "003-messages"
-status = "in_progress"
+status = "complete"
+implementation_commit = "124a2ca6b1d1df95c20bce9b93b02bce1caf1bf1"
+evidence = "Workspace unit tests and Documents service/CLI regression passed. Formatting, Clippy and Nix syntax checks passed after simplifying one boolean expression. Full real NixOS/PostgreSQL/system-D-Bus suite passed in 58.49s: existing identity/access regression; transactional schema-2-to-3 upgrade and failed-upgrade rollback; user, bot and system variants in channels/topics; dedicated bot bindings and spoofing denial; concurrent sends/retries/edits; current-view idempotency; authorized history, tombstones and moderator attribution; unknown-payload fallback; UTF-8 byte bounds; cross-conversation reply rejection; revocation and forced hide/history lock race; daemon restart and reboot persistence."
+validation_logs = ["/tmp/commons-messages-checks.log", "/tmp/commons-messages-vm.log"]
+limitations = ["No durable delivery, read state or graphical rendering yet", "History is denied for all ordinary callers after hiding; retained revisions and backups are not physically erased", "Retry records persist for the alpha data lifetime; no pruning window", "Bots are member-only and receive conversation IDs through provisioning; metadata management remains human-only", "One serialized PostgreSQL connection; no throughput claim", "Schema-3 data requires a compatible backup for binary downgrade"]
 depends_on = ["002-conversations"]
 branch = "feat/extensible-messages"
 spec = ".arf/SPEC.md"
