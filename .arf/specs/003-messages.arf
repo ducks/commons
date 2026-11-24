@@ -5,7 +5,7 @@ backup = "Keep written data and supported readers; disable affected mutation pat
 
 [context]
 id = "003-messages"
-status = "pending"
+status = "in_progress"
 depends_on = ["002-conversations"]
 branch = "feat/extensible-messages"
 spec = ".arf/SPEC.md"

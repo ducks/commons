@@ -6,13 +6,13 @@ use tokio_postgres::{Row, Transaction};
 
 type Result<T> = std::result::Result<T, AccessError>;
 
-fn denied() -> AccessError {
+pub(crate) fn denied() -> AccessError {
     AccessError::AccessDenied("resource unavailable".into())
 }
-fn invalid(message: &str) -> AccessError {
+pub(crate) fn invalid(message: &str) -> AccessError {
     AccessError::InvalidInput(message.into())
 }
-fn database(error: tokio_postgres::Error) -> AccessError {
+pub(crate) fn database(error: tokio_postgres::Error) -> AccessError {
     eprintln!("conversation database operation failed: {error}");
     AccessError::Unavailable("operation unavailable".into())
 }
@@ -31,13 +31,13 @@ fn title(value: &str) -> Result<&str> {
     }
     Ok(value)
 }
-fn id(value: &str) -> Result<()> {
+pub(crate) fn id(value: &str) -> Result<()> {
     if uuid::Uuid::parse_str(value).is_err() {
         return Err(invalid("invalid identifier"));
     }
     Ok(())
 }
-fn page_limit(limit: u32, maximum: u32) -> Result<i64> {
+pub(crate) fn page_limit(limit: u32, maximum: u32) -> Result<i64> {
     if !(1..=maximum).contains(&limit) {
         return Err(invalid("page size exceeds configured bounds"));
     }
@@ -52,7 +52,7 @@ fn conversation(row: Row) -> Conversation {
         role: row.get(4),
     }
 }
-async fn scope(tx: &Transaction<'_>, caller: &str, scope_id: &str) -> Result<Scope> {
+pub(crate) async fn scope(tx: &Transaction<'_>, caller: &str, scope_id: &str) -> Result<Scope> {
     id(scope_id)?;
     let row = tx
         .query_opt(
@@ -221,8 +221,8 @@ impl Service {
         } else {
             if tx
                 .query_opt(
-                    "SELECT id FROM principals WHERE id=$1 AND enabled AND kind='human' FOR SHARE",
-                    &[&target],
+                    "SELECT kind FROM principals WHERE id=$1 AND enabled AND kind IN ('human','bot') AND (kind='human' OR $2='member') FOR SHARE",
+                    &[&target, &role],
                 )
                 .await
                 .map_err(database)?

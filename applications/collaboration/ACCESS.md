@@ -4,8 +4,9 @@ The system-bus name and object path are unchanged. The Rust client bindings
 are in commons-collaboration-api. All new methods resolve the authenticated
 caller; there is no request field for an acting user or author.
 
-This slice creates conversation metadata only. It has no messages, topic
-opening body, chat delivery or graphical interface yet.
+These methods create conversation metadata. Shared messages are documented in
+[MESSAGES.md](MESSAGES.md). Atomic topic opening, live delivery and a graphical
+interface remain later slices.
 
 ## Resources and roles
 
@@ -14,7 +15,8 @@ every topic in that space. Topics cannot have membership overrides. Scope and
 conversation IDs are UUID strings; clients must treat them as opaque.
 
 Any enabled, eligible human may create a space or channel and becomes its owner.
-Any space member may create a topic. Everyone with membership may read metadata.
+Any eligible human space member may create a topic. Human members may read
+metadata. Bot access is limited to message operations, as described in MESSAGES.md.
 
 Owners may add/remove members and appoint/demote moderators. Moderators may
 add/remove ordinary members, but cannot change themselves, other moderators or
@@ -24,7 +26,7 @@ can restore an existing owner's principal.
 
 SetMember accepts moderator/member/none; none removes membership idempotently.
 Use the space ID for forum memberships and the channel's scope_id for chat.
-Targets must be enabled human principals when adding membership. Removing an
+Targets must be enabled human principals, or bots assigned only the member role. Removing an
 existing membership remains possible after its principal is disabled.
 
 Checking permission and changing state happen in one database transaction.
@@ -113,8 +115,8 @@ The channel stays private until its own membership is granted.
 ## Schema and validation
 
 Schema 2 adds access scopes, memberships and conversations with constraints
-preventing channel/space mismatches. Startup transactionally migrates schema 1
-to 2 and preserves principals/reservations. Failed migrations retain the prior
+preventing channel/space mismatches. Current startup migrates schemas 1/2 to schema 3, preserving
+principals/reservations. See MESSAGES.md for the message schema. Failed migrations retain the prior
 version and data. A schema-1 binary cannot read a schema-2 database; restore a
 matching backup instead of downgrading the binary alone.
 

@@ -4,19 +4,22 @@ let
     sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I=";
   }) {};
 in pkgs.testers.runNixOSTest {
-  name = "commons-conversations";
+  name = "commons-messages";
   nodes.machine = { ... }: {
     imports = [ ./modules/collaboration.nix ];
     services.commons.collaboration.enable = true;
     services.commons.collaboration.maxPageSize = 2;
+    services.commons.collaboration.maxMessageBytes = 128;
     users.users = {
       alice = { isNormalUser = true; uid = 1100; extraGroups = [ "commons-members" ]; };
       bob = { isNormalUser = true; uid = 1101; extraGroups = [ "commons-members" ]; };
       carol = { isNormalUser = true; uid = 1102; extraGroups = [ "commons-members" ]; };
+      helper = { isSystemUser = true; uid = 1110; group = "commons-members"; };
       outsider = { isNormalUser = true; uid = 1103; };
     };
     environment.systemPackages = [ pkgs.dbus (pkgs.python3.withPackages (ps: [ ps.dbus-python ])) ];
     environment.etc."conversation-probe.py".source = ../tests/conversation-probe.py;
+    environment.etc."commons-002.sql".source = ../applications/collaboration/migrations/002-conversations.sql;
     environment.etc."commons-001.sql".source = ../applications/collaboration/migrations/001-identities.sql;
     system.stateVersion = "26.05";
   };
@@ -55,10 +58,19 @@ in pkgs.testers.runNixOSTest {
     assert sql("SELECT version FROM commons_schema") == "1"
     assert sql("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name='memberships'") == "0"
     sql("DROP TABLE access_scopes")
+    machine.succeed(run_as("commons-collaboration", "psql -d commons-collaboration -v ON_ERROR_STOP=1 -f /etc/commons-002.sql"))
+    sql("UPDATE commons_schema SET version=2; CREATE TABLE messages(conflict BOOLEAN)")
+    machine.succeed("systemctl reset-failed")
+    machine.fail("systemctl start commons-collaboration")
+    machine.succeed("systemctl stop commons-collaboration")
+    assert sql("SELECT version FROM commons_schema") == "2"
+    assert sql("SELECT count(*) FROM principals WHERE kind='system'") == "0"
+    assert sql("SELECT count(*) FROM information_schema.columns WHERE table_name='conversations' AND column_name='next_position'") == "0"
+    sql("DROP TABLE messages")
     machine.succeed("systemctl reset-failed")
     machine.succeed("commonsctl ready")
     machine.wait_for_unit("commons-collaboration.service")
-    assert sql("SELECT version FROM commons_schema") == "2"
+    assert sql("SELECT version FROM commons_schema") == "3"
     assert sql("SELECT account FROM principals WHERE linux_uid=1199") == "retired"
     denied(run_as("alice", "commonsctl whoami"))
     denied(run_as("outsider", "commonsctl whoami"))
@@ -110,7 +122,7 @@ in pkgs.testers.runNixOSTest {
     machine.succeed("usermod -a -G commons-members bob")
     machine.succeed("systemctl restart commons-collaboration")
     assert json.loads(machine.succeed(run_as("alice", "commonsctl whoami"))) == alice
-    assert sql("SELECT count(*) FROM principals") == "3"
+    assert sql("SELECT count(*) FROM principals") == "4"
     # Losing PostgreSQL must not leave a permanently broken active daemon.
     sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='commons-collaboration' AND pid<>pg_backend_pid()")
     machine.wait_until_succeeds("commonsctl ready")
@@ -125,12 +137,13 @@ in pkgs.testers.runNixOSTest {
     machine.succeed("systemctl reset-failed")
     machine.fail("systemctl start commons-collaboration")
     machine.succeed("systemctl stop commons-collaboration")
-    sql("UPDATE commons_schema SET version=2")
+    sql("UPDATE commons_schema SET version=3")
     machine.succeed("systemctl reset-failed")
     machine.succeed("systemctl start commons-collaboration")
     assert json.loads(machine.succeed(run_as("bob", "commonsctl whoami"))) == bob
 
     ${builtins.readFile ../tests/conversations.py}
+    ${builtins.readFile ../tests/messages.py}
 
     machine.shutdown()
     machine.start()
@@ -139,5 +152,8 @@ in pkgs.testers.runNixOSTest {
     assert json.loads(machine.succeed(run_as("bob", "commonsctl whoami"))) == bob
     assert call("bob", "conversation", topic["id"])["scope_id"] == space["id"]
     rejected("carol", "AccessDenied", "conversation", topic["id"])
+    assert call("bob", "message", persisted["base"]["id"]) == persisted
+    assert send("alice", topic2["id"], "persisted", persist_key) == persisted
+    assert call("alice", "message", editing)["base"]["hidden"]
   '';
 }

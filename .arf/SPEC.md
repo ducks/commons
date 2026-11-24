@@ -1,8 +1,9 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-11-23.
-Documents, collaboration identity/runtime, and conversation metadata/access
-rules are implemented. Messages, profiles/settings and desktop UI remain planned.
+Status: implementation plan, updated 2026-11-24.
+Documents, collaboration identity/runtime, conversation metadata/access and
+shared messages are implemented. Durable delivery, chat/forum workflows,
+profiles/settings and desktop UI remain planned.
 
 ## 1. Product and first milestone
 
@@ -110,10 +111,16 @@ applications/collaboration/README.md for provisioning and failure behavior.
 Slice 002 adds channel/space/topic metadata, owner/moderator/member access,
 topic permission inheritance and authenticated cursor pagination. See
 applications/collaboration/ACCESS.md for the implemented version-one wire
-contract, configurable page cap, cursor expiry and schema-2 upgrade behavior.
+contract, configurable page cap and cursor expiry. Schema 3 adds messages.
 Ownership transfer and scope deletion remain deferred. Topic creation currently
 creates metadata only; an atomic opening message belongs to the later message
 and forum workflow slices.
+
+Slice 003 adds typed user/bot/system messages, stable positions, caller-scoped
+retry keys, revision-aware edits, tombstones and authorized revision history.
+See applications/collaboration/MESSAGES.md for the wire contract, bot provisioning,
+configured byte limits and schema-3 migration. No live delivery or rendering is
+implemented yet.
 
 ## 4. Identity and authorization
 
@@ -241,7 +248,9 @@ Positions never change on editing or deletion. Gaps are permitted; clients must
 not infer missing access or corruption solely from a gap.
 
 Creation accepts a caller-scoped idempotency key. A retried identical operation
-returns the original result; reusing its key for a different payload is an error.
+returns the original message identity with its current authorized view, including
+any edit or tombstone; reusing its key for a different payload is an error.
+Do not replay cached historical bodies after a hide.
 Retain keys for the lifetime of the alpha data set. A later retention policy
 requires an explicit retry window. Editing requires expected revision and returns
 a conflict with an authorized current revision; never silently overwrite.
@@ -250,7 +259,8 @@ Message content is versioned Markdown source. Rendering escapes raw HTML and
 restricts links. Never execute stored content or fetch arbitrary remote media.
 An edit preserves history. A deletion leaves a tombstone at the same position,
 with normal readers unable to retrieve the old body through history/events.
-Restricted moderation/audit access is explicit; physical erasure is deferred.
+Restricted moderation/audit access needs a separate explicit policy and is not
+implemented by ordinary history. Physical erasure is deferred.
 
 PostgreSQL schema migrations are ordered and checked at startup. Fail closed
 when the binary does not support the schema. Do not promise binary rollback
