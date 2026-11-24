@@ -5,7 +5,11 @@ backup = "Disable ephemeral features independently; preserve all durable message
 
 [context]
 id = "005-chat"
-status = "in_progress"
+status = "complete"
+implementation_commit = "0219a4a8182b4f1cfefce225e652d993c315adb0"
+evidence = "Workspace tests, Documents regression, formatting, Clippy and Nix parsing passed. Full real NixOS/PostgreSQL/system-D-Bus suite passed in 88.48s: prior identity/access/message/delivery regression; schema-4-to-5 upgrade and failed-upgrade rollback; human/bot channel composition and shared history/catch-up; explicit recipient normalization, retry conflicts, private metadata, hidden-count behavior and atomic mention failure; capped unread/mention counts and read progress; private activity pages, configured two-lease capacity, independent typing expiry, killed-client presence expiry, membership/identity/NSS cleanup, forced revoke/typing lock race, daemon restart, activity disabling without blocking durable chat, and reboot persistence."
+validation_logs = ["/tmp/commons-chat-checks-vm.log"]
+limitations = ["CLI/API workflows only; no desktop UI yet", "Mention recipients are immutable send metadata; source-text edits preserve them", "No plain-text mention parser, push/email notifications or recipient editing", "Activity is one shared lease per principal/channel, not per connection; expiry is a recent-heartbeat hint", "Activity state and count responses are capped; SQL may scan additional nonmatching rows", "No per-principal send-rate throttling or throughput claim yet", "Schema-5 downgrade requires compatible backups; presence is intentionally not persisted"]
 depends_on = ["004-delivery"]
 branch = "feat/chat-workflows"
 spec = ".arf/SPEC.md"
