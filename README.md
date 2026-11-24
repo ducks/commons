@@ -61,8 +61,9 @@ Commons is an independent product with no Discourse compatibility requirement.
 See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
 [.arf/ROADMAP.md](.arf/ROADMAP.md) for implementation slices, and
 [.arf/README.md](.arf/README.md) for the in-repository ARF workflow.
-Documents and the collaboration identity foundation are implemented. Chat,
-forums, profiles/settings and the desktop client remain planned.
+Documents, collaboration identities, and conversation metadata/access rules
+are implemented. Messages, full chat/forum workflows, profiles/settings and
+the desktop client remain planned.
 
 ## Collaboration identity service
 
@@ -71,3 +72,9 @@ administrative disable/rebind, current-user lookup and database readiness.
 See [the service guide](applications/collaboration/README.md) for provisioning
 and lifecycle constraints. Run `make collaboration-vm-test` for its real
 PostgreSQL, D-Bus and NixOS checks.
+
+Channels, forum spaces and topics now share scoped membership rules. Topics
+inherit their space's access; channels have their own membership. The CLI
+supports creation, permission changes and filtered pagination. See
+[the access API guide](applications/collaboration/ACCESS.md) for commands,
+roles, cursor behavior and schema upgrade requirements.

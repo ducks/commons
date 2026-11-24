@@ -1,2 +1,3 @@
 /target/
 /result*
+/tests/__pycache__/

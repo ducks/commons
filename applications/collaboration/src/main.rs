@@ -8,12 +8,15 @@ struct Args {
     database_url: String,
     #[arg(long, default_value = "commons-members")]
     member_group: String,
+    #[arg(long, default_value_t = 100)]
+    max_page_size: u32,
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
-    let (service, database_task) = Service::connect(&args.database_url, args.member_group).await?;
+    let (service, database_task) =
+        Service::connect(&args.database_url, args.member_group, args.max_page_size).await?;
     let _connection = zbus::connection::Builder::system()?
         .name(BUS_NAME)?
         .serve_at(OBJECT_PATH, service)?

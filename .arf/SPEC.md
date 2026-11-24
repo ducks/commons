@@ -1,8 +1,8 @@
 # Commons: collaboration on Linux
 
 Status: implementation plan, updated 2026-11-23.
-Documents and the collaboration identity/runtime foundation are implemented.
-Conversations, messages, profiles/settings and desktop UI remain planned.
+Documents, collaboration identity/runtime, and conversation metadata/access
+rules are implemented. Messages, profiles/settings and desktop UI remain planned.
 
 ## 1. Product and first milestone
 
@@ -106,6 +106,14 @@ root-only BindUser, DisableUser and RebindUser operations. Rebind requires a
 disabled principal and its expected previous UID. Historical account/UID
 reservations remain attached to the same principal. See the service guide at
 applications/collaboration/README.md for provisioning and failure behavior.
+
+Slice 002 adds channel/space/topic metadata, owner/moderator/member access,
+topic permission inheritance and authenticated cursor pagination. See
+applications/collaboration/ACCESS.md for the implemented version-one wire
+contract, configurable page cap, cursor expiry and schema-2 upgrade behavior.
+Ownership transfer and scope deletion remain deferred. Topic creation currently
+creates metadata only; an atomic opening message belongs to the later message
+and forum workflow slices.
 
 ## 4. Identity and authorization
 
