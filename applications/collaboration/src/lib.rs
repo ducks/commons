@@ -1,10 +1,12 @@
 mod access;
+mod chat;
+pub use chat::ChatConfig;
 mod cursor;
 mod delivery;
 mod messages;
 use commons_collaboration_api::{
-    AccessError, ChangePage, Conversation, ConversationPage, ConversationQuery, CurrentUser,
-    ReadPosition, Scope, ScopePage,
+    AccessError, ActivityPage, ChangePage, ChatSummaryPage, Conversation, ConversationPage,
+    ConversationQuery, CurrentUser, ReadPosition, Scope, ScopePage, SendChatMessage,
 };
 use commons_collaboration_api::{
     EditMessage, MessageEnvelope, MessagePage, MessageQuery, SendBotMessage, SendMessage,
@@ -15,7 +17,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 4;
+pub const SCHEMA_VERSION: i32 = 5;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -45,6 +47,8 @@ pub struct Service {
     max_page_size: u32,
     max_message_bytes: usize,
     delivery_key: Vec<u8>,
+    chat_config: ChatConfig,
+    activity: Mutex<chat::Activity>,
     max_event_batch: u32,
 }
 
@@ -56,6 +60,7 @@ impl Service {
         max_message_bytes: usize,
         max_event_batch: u32,
         retained_events: u32,
+        chat_config: ChatConfig,
     ) -> Result<(Self, DatabaseTask), Box<dyn std::error::Error>> {
         if !(1..=1000).contains(&max_page_size) {
             return Err("max page size must be between 1 and 1000".into());
@@ -66,6 +71,7 @@ impl Service {
         if !(1..=1000).contains(&max_event_batch) || !(1..=1_000_000).contains(&retained_events) {
             return Err("invalid event batch or retention limit".into());
         }
+        chat_config.validate()?;
         let (mut client, connection) = tokio_postgres::connect(database, NoTls).await?;
         let database_task = tokio::spawn(connection);
         let tx = client.transaction().await?;
@@ -111,6 +117,10 @@ impl Service {
             )
             .await?;
         }
+        if previous <= 4 {
+            tx.batch_execute(include_str!("../migrations/005-chat.sql"))
+                .await?;
+        }
         tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
             .await?;
         tx.execute(
@@ -140,6 +150,8 @@ impl Service {
                 max_page_size,
                 max_message_bytes,
                 delivery_key,
+                chat_config,
+                activity: Mutex::new(Default::default()),
                 max_event_batch,
             },
             database_task,
@@ -296,6 +308,92 @@ impl Service {
 
 #[zbus::interface(name = "org.commons.Collaboration1")]
 impl Service {
+    async fn send_chat_message(
+        &self,
+        request: SendChatMessage,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessageEnvelope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        if !request.as_bot && !request.invocation_id.is_empty() {
+            return Err(access::invalid("invocation requires a bot"));
+        }
+        self.send_with_mentions(
+            uid,
+            request.message,
+            if request.as_bot {
+                Some(request.invocation_id)
+            } else {
+                None
+            },
+            Some(request.mentions),
+        )
+        .await
+    }
+    async fn list_chat_summaries(
+        &self,
+        cursor: &str,
+        limit: u32,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ChatSummaryPage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.summaries(uid, cursor, limit).await
+    }
+    async fn get_message_mentions(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Vec<String>, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.mentions(uid, id).await
+    }
+    async fn set_presence(
+        &self,
+        channel_id: &str,
+        present: bool,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.update_activity(uid, channel_id, chat::Update::Presence(present))
+            .await
+    }
+    async fn set_typing(
+        &self,
+        channel_id: &str,
+        typing: bool,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.update_activity(uid, channel_id, chat::Update::Typing(typing))
+            .await
+    }
+    async fn get_channel_activity(
+        &self,
+        channel_id: &str,
+        cursor: &str,
+        limit: u32,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ActivityPage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.channel_activity(uid, channel_id, cursor, limit).await
+    }
     #[zbus(signal)]
     pub async fn changes_available(
         emitter: &zbus::object_server::SignalEmitter<'_>,
@@ -617,6 +715,10 @@ impl Service {
         {
             return Err(fdo::Error::InvalidArgs("unknown principal".into()));
         }
+        self.activity
+            .lock()
+            .await
+            .retain(|(_, principal), _| principal != principal_id);
         Ok(())
     }
 

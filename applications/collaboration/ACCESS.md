@@ -115,7 +115,7 @@ The channel stays private until its own membership is granted.
 ## Schema and validation
 
 Schema 2 adds access scopes, memberships and conversations with constraints
-preventing channel/space mismatches. Current startup migrates schemas 1-3 to schema 4, preserving
+preventing channel/space mismatches. Current startup migrates schemas 1-4 to schema 5, preserving
 principals/reservations. See MESSAGES.md for the message schema. Failed migrations retain the prior
 version and data. A schema-1 binary cannot read a schema-2 database; restore a
 matching backup instead of downgrading the binary alone.

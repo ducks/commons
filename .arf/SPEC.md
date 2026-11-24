@@ -2,8 +2,8 @@
 
 Status: implementation plan, updated 2026-11-24.
 Documents, collaboration identity/runtime, conversation metadata/access and
-shared messages, durable delivery and read state are implemented. Chat/forum
-workflows, profiles/settings and desktop UI remain planned.
+shared messages, durable delivery, read state and CLI/API chat workflows are
+implemented. Forum workflows, profiles/settings and desktop UI remain planned.
 
 ## 1. Product and first milestone
 
@@ -315,6 +315,17 @@ read-position rules and recovery behavior. No per-subscriber queue is maintained
 Presence and typing are bounded, ephemeral, expire without a clean disconnect,
 and are visible only to authorized conversation participants. They do not create
 messages or durable history. Notifications/preferences must not change access.
+
+Slice 005 adds channel-only composition with explicit recipient IDs, persisted
+atomically alongside the shared message. Recipient IDs are immutable send metadata;
+text edits preserve them, and hiding suppresses them from normal reads/counts.
+Unread summaries count visible user/bot contributions after the caller's read
+position, excluding their own messages and system events. Counts are capped with
+explicit saturation flags. Activity uses a globally bounded in-memory map of
+principal/channel leases, with monotonic-clock presence/typing expiry and current
+membership/NSS checks. Multiple clients for one principal share a lease. Activity
+is independently disableable and never creates durable journal entries. See
+applications/collaboration/CHAT.md for the API, CLI, limits and exact semantics.
 
 ## 8. Desktop experience and settings
 

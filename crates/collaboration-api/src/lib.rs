@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
+mod chat;
+pub use chat::*;
 mod delivery;
 pub use delivery::*;
 mod messages;
@@ -18,6 +20,7 @@ pub enum AccessError {
     InvalidCursor(String),
     ResyncRequired(String),
     Conflict(String),
+    CapacityExceeded(String),
     Unavailable(String),
 }
 
@@ -71,6 +74,18 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn send_chat_message(&self, request: SendChatMessage) -> Result<MessageEnvelope, AccessError>;
+    fn list_chat_summaries(&self, cursor: &str, limit: u32)
+    -> Result<ChatSummaryPage, AccessError>;
+    fn get_message_mentions(&self, id: &str) -> Result<Vec<String>, AccessError>;
+    fn set_presence(&self, channel_id: &str, present: bool) -> Result<(), AccessError>;
+    fn set_typing(&self, channel_id: &str, typing: bool) -> Result<(), AccessError>;
+    fn get_channel_activity(
+        &self,
+        channel_id: &str,
+        cursor: &str,
+        limit: u32,
+    ) -> Result<ActivityPage, AccessError>;
     fn begin_sync(&self) -> Result<String, AccessError>;
     fn fetch_changes(&self, cursor: &str, limit: u32) -> Result<ChangePage, AccessError>;
     fn get_read_position(&self, conversation_id: &str) -> Result<ReadPosition, AccessError>;
