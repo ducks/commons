@@ -2,8 +2,8 @@
 
 Status: implementation plan, updated 2026-11-24.
 Documents, collaboration identity/runtime, conversation metadata/access and
-shared messages are implemented. Durable delivery, chat/forum workflows,
-profiles/settings and desktop UI remain planned.
+shared messages, durable delivery and read state are implemented. Chat/forum
+workflows, profiles/settings and desktop UI remain planned.
 
 ## 1. Product and first milestone
 
@@ -119,8 +119,7 @@ and forum workflow slices.
 Slice 003 adds typed user/bot/system messages, stable positions, caller-scoped
 retry keys, revision-aware edits, tombstones and authorized revision history.
 See applications/collaboration/MESSAGES.md for the wire contract, bot provisioning,
-configured byte limits and schema-3 migration. No live delivery or rendering is
-implemented yet.
+configured byte limits and schema-3 migration. Slice 004 adds durable catch-up and read state; rendering remains planned.
 
 ## 4. Identity and authorization
 
@@ -300,6 +299,18 @@ cache invalidation even when their content is no longer readable. The event API
 must represent an authorized access-loss marker without leaking new content.
 If a cursor predates retention, return resync-required; the client rebuilds only
 its currently authorized state. Read positions are monotonic per user/conversation.
+
+Slice 004 uses per-principal reference-only journals, with sequence counters and
+cursor signing keys persisted in PostgreSQL. FetchChanges checks current scope
+access and delivers targeted access_lost markers for cache invalidation. Empty
+pages may advance over suppressed references; has_more controls continuation.
+Clients call BeginSync before clearing/rebuilding authorized state, then replay
+changes since that cursor. Delivery is at least once; reconcile by resource ID
+and current revision. Retention is a configurable event count per principal;
+expired cursors explicitly require a full resync. Wakeups are empty periodic
+broadcasts independent of mutation activity, with configurable interval or
+poll-only mode. See applications/collaboration/DELIVERY.md for the wire protocol,
+read-position rules and recovery behavior. No per-subscriber queue is maintained.
 
 Presence and typing are bounded, ephemeral, expire without a clean disconnect,
 and are visible only to authorized conversation participants. They do not create

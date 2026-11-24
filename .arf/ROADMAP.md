@@ -1,7 +1,7 @@
 # Commons implementation roadmap
 
 The numbered tasks in specs/ are the machine-readable work items. The product
-contract is [SPEC.md](SPEC.md). Slices 000 through 003 are complete.
+contract is [SPEC.md](SPEC.md). Slices 000 through 004 are complete.
 
 | ID | Slice | Dependencies | Result |
 |---|---|---|---|
@@ -9,7 +9,7 @@ contract is [SPEC.md](SPEC.md). Slices 000 through 003 are complete.
 | 001 | Identity and collaboration runtime | none | Complete: Rust service, PostgreSQL, explicit Linux bindings |
 | 002 | Conversations and access | 001 | Complete: channels, forum spaces/topics and enforced membership |
 | 003 | Extensible messages | 002 | Complete: typed user/bot/system messages, safe retries, edits and history |
-| 004 | Durable delivery and read state | 003 | Catch-up, revocation, idempotent event processing |
+| 004 | Durable delivery and read state | 003 | Complete: durable catch-up, access-loss markers and monotonic read positions |
 | 005 | Chat behavior | 004 | Channel workflow, bounded presence/typing and unread state |
 | 006 | Forum behavior | 004 | Topics/replies/closure/moderation using the same messages |
 | 007 | Profiles and settings | 005, 006 | Useful, persistent and authorized preferences |
@@ -21,8 +21,8 @@ There must be no stacked feature branches. Each slice lists a suggested branch,
 acceptance criteria, checks and a fallback. A fallback is a recovery option,
 not permission to discard data or weaken access controls.
 
-000 through 003 are evidence from the existing repository, not work to redo.
-004 (durable delivery and read state) is the next implementation task.
+000 through 004 are evidence from the existing repository, not work to redo.
+005 (chat behavior) is the next implementation task.
 
 For every completed slice:
 - Put validation evidence and implementation/merge commits in its ARF context.

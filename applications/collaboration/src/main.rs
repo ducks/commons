@@ -12,6 +12,12 @@ struct Args {
     max_page_size: u32,
     #[arg(long, default_value_t = 65536)]
     max_message_bytes: usize,
+    #[arg(long, default_value_t = 100)]
+    max_event_batch: u32,
+    #[arg(long, default_value_t = 10000)]
+    retained_events: u32,
+    #[arg(long, default_value_t=5, value_parser=clap::value_parser!(u32).range(0..=3600))]
+    wakeup_interval_seconds: u32,
 }
 
 #[tokio::main]
@@ -22,21 +28,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         args.member_group,
         args.max_page_size,
         args.max_message_bytes,
+        args.max_event_batch,
+        args.retained_events,
     )
     .await?;
-    let _connection = zbus::connection::Builder::system()?
+    let connection = zbus::connection::Builder::system()?
         .name(BUS_NAME)?
         .serve_at(OBJECT_PATH, service)?
         .build()
         .await?;
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-    tokio::select! {
-        result = tokio::signal::ctrl_c() => result?,
-        _ = terminate.recv() => {},
-        result = database_task => {
-            result??;
-            return Err("database connection closed".into());
-        },
+    let period = std::time::Duration::from_secs(u64::from(args.wakeup_interval_seconds.max(1)));
+    let mut wakeups = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+    wakeups.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let emitter = zbus::object_server::SignalEmitter::new(&connection, OBJECT_PATH)?;
+    let mut database_task = database_task;
+    loop {
+        tokio::select! {
+            result = tokio::signal::ctrl_c() => { result?; break; },
+            _ = terminate.recv() => break,
+            result = &mut database_task => {
+                result??;
+                return Err("database connection closed".into());
+            },
+            _ = wakeups.tick(), if args.wakeup_interval_seconds>0 => {
+                Service::changes_available(&emitter).await?;
+            },
+        }
     }
     Ok(())
 }

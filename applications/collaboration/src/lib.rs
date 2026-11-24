@@ -1,8 +1,10 @@
 mod access;
 mod cursor;
+mod delivery;
 mod messages;
 use commons_collaboration_api::{
-    AccessError, Conversation, ConversationPage, ConversationQuery, CurrentUser, Scope, ScopePage,
+    AccessError, ChangePage, Conversation, ConversationPage, ConversationQuery, CurrentUser,
+    ReadPosition, Scope, ScopePage,
 };
 use commons_collaboration_api::{
     EditMessage, MessageEnvelope, MessagePage, MessageQuery, SendBotMessage, SendMessage,
@@ -13,7 +15,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 3;
+pub const SCHEMA_VERSION: i32 = 4;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -42,6 +44,8 @@ pub struct Service {
     cursor_key: [u8; 32],
     max_page_size: u32,
     max_message_bytes: usize,
+    delivery_key: Vec<u8>,
+    max_event_batch: u32,
 }
 
 impl Service {
@@ -50,12 +54,17 @@ impl Service {
         group: String,
         max_page_size: u32,
         max_message_bytes: usize,
+        max_event_batch: u32,
+        retained_events: u32,
     ) -> Result<(Self, DatabaseTask), Box<dyn std::error::Error>> {
         if !(1..=1000).contains(&max_page_size) {
             return Err("max page size must be between 1 and 1000".into());
         }
         if !(1..=1_048_576).contains(&max_message_bytes) {
             return Err("invalid message byte limit".into());
+        }
+        if !(1..=1000).contains(&max_event_batch) || !(1..=1_000_000).contains(&retained_events) {
+            return Err("invalid event batch or retention limit".into());
         }
         let (mut client, connection) = tokio_postgres::connect(database, NoTls).await?;
         let database_task = tokio::spawn(connection);
@@ -86,15 +95,39 @@ impl Service {
         if previous == 1 {
             tx.batch_execute(include_str!("../migrations/002-conversations.sql"))
                 .await?;
-            tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
-                .await?;
         }
         if previous <= 2 {
             tx.batch_execute(include_str!("../migrations/003-messages.sql"))
                 .await?;
-            tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
-                .await?;
         }
+        if previous <= 3 {
+            tx.batch_execute(include_str!("../migrations/004-delivery.sql"))
+                .await?;
+            let mut key = Vec::from(*uuid::Uuid::new_v4().as_bytes());
+            key.extend_from_slice(uuid::Uuid::new_v4().as_bytes());
+            tx.execute(
+                "INSERT INTO delivery_config(cursor_key,retention) VALUES($1,$2)",
+                &[&key, &i64::from(retained_events)],
+            )
+            .await?;
+        }
+        tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
+            .await?;
+        tx.execute(
+            "UPDATE delivery_config SET retention=$1",
+            &[&i64::from(retained_events)],
+        )
+        .await?;
+        tx.execute(
+            "UPDATE delivery_streams SET floor=GREATEST(floor,sequence-$1)",
+            &[&i64::from(retained_events)],
+        )
+        .await?;
+        tx.execute("DELETE FROM delivery_events e USING delivery_streams s WHERE e.principal_id=s.principal_id AND e.sequence<=s.floor", &[]).await?;
+        let delivery_key = tx
+            .query_one("SELECT cursor_key FROM delivery_config", &[])
+            .await?
+            .get(0);
         tx.commit().await?;
         let mut cursor_key = [0; 32];
         cursor_key[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
@@ -106,6 +139,8 @@ impl Service {
                 cursor_key,
                 max_page_size,
                 max_message_bytes,
+                delivery_key,
+                max_event_batch,
             },
             database_task,
         ))
@@ -261,6 +296,55 @@ impl Service {
 
 #[zbus::interface(name = "org.commons.Collaboration1")]
 impl Service {
+    #[zbus(signal)]
+    pub async fn changes_available(
+        emitter: &zbus::object_server::SignalEmitter<'_>,
+    ) -> zbus::Result<()>;
+    async fn begin_sync(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<String, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.sync_start(uid).await
+    }
+    async fn fetch_changes(
+        &self,
+        cursor: &str,
+        limit: u32,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ChangePage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.changes(uid, cursor, limit).await
+    }
+    async fn get_read_position(
+        &self,
+        conversation_id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ReadPosition, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.read_state(uid, conversation_id, None).await
+    }
+    async fn mark_read(
+        &self,
+        conversation_id: &str,
+        position: u64,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ReadPosition, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.read_state(uid, conversation_id, Some(position)).await
+    }
     async fn bind_bot(
         &self,
         account: &str,

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
+mod delivery;
+pub use delivery::*;
 mod messages;
 pub use messages::*;
 
@@ -14,6 +16,7 @@ pub enum AccessError {
     AccessDenied(String),
     InvalidInput(String),
     InvalidCursor(String),
+    ResyncRequired(String),
     Conflict(String),
     Unavailable(String),
 }
@@ -68,6 +71,12 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn begin_sync(&self) -> Result<String, AccessError>;
+    fn fetch_changes(&self, cursor: &str, limit: u32) -> Result<ChangePage, AccessError>;
+    fn get_read_position(&self, conversation_id: &str) -> Result<ReadPosition, AccessError>;
+    fn mark_read(&self, conversation_id: &str, position: u64) -> Result<ReadPosition, AccessError>;
+    #[zbus(signal)]
+    fn changes_available(&self) -> zbus::Result<()>;
     fn send_user_message(&self, request: SendMessage) -> Result<MessageEnvelope, AccessError>;
     fn send_bot_message(&self, request: SendBotMessage) -> Result<MessageEnvelope, AccessError>;
     fn get_message(&self, id: &str) -> Result<MessageEnvelope, AccessError>;

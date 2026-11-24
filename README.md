@@ -81,3 +81,6 @@ roles, cursor behavior and schema upgrade requirements.
 
 See [the message API guide](applications/collaboration/MESSAGES.md) for typed
 user/bot/system content, retries, editing, tombstones and revision history.
+
+[The delivery guide](applications/collaboration/DELIVERY.md) covers durable
+catch-up, access-loss markers, per-user read state and restart recovery.

@@ -10,6 +10,19 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    BeginSync,
+    Changes {
+        cursor: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
+    ReadPosition {
+        conversation_id: String,
+    },
+    MarkRead {
+        conversation_id: String,
+        position: u64,
+    },
     BindBot {
         account: String,
     },
@@ -108,6 +121,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let connection = zbus::Connection::system().await?;
     let proxy = CollaborationProxy::new(&connection).await?;
     let user = match args.command {
+        Command::BeginSync => {
+            println!("{}", serde_json::to_string(&proxy.begin_sync().await?)?);
+            None
+        }
+        Command::Changes { cursor, limit } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.fetch_changes(&cursor, limit).await?)?
+            );
+            None
+        }
+        Command::ReadPosition { conversation_id } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_read_position(&conversation_id).await?)?
+            );
+            None
+        }
+        Command::MarkRead {
+            conversation_id,
+            position,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.mark_read(&conversation_id, position).await?)?
+            );
+            None
+        }
         Command::BindBot { account } => Some(proxy.bind_bot(&account).await?),
         Command::Send {
             conversation_id,
