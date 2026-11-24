@@ -57,7 +57,7 @@ pub(crate) async fn authorize(
         .ok_or_else(denied)?;
     access::scope(tx, caller, row.get(0)).await
 }
-async fn authorized_message(
+pub(crate) async fn authorized_message(
     tx: &Transaction<'_>,
     caller: &str,
     message: &str,
@@ -119,6 +119,26 @@ impl Service {
         request: SendMessage,
         invocation: Option<String>,
     ) -> Result<MessageEnvelope> {
+        self.send_with_mentions(uid, request, invocation, None)
+            .await
+    }
+    pub(crate) async fn send_with_mentions(
+        &self,
+        uid: u32,
+        request: SendMessage,
+        invocation: Option<String>,
+        mut mentions: Option<Vec<String>>,
+    ) -> Result<MessageEnvelope> {
+        if let Some(mentions) = &mut mentions {
+            if mentions.len() > self.chat_config.max_mentions as usize {
+                return Err(invalid("too many explicit mentions"));
+            }
+            for principal in mentions.iter() {
+                id(principal)?;
+            }
+            mentions.sort();
+            mentions.dedup();
+        }
         self.validate_text(&request.text)?;
         id(&request.request_key)?;
         if !request.reply_to.is_empty() {
@@ -146,7 +166,12 @@ impl Service {
                 })?,
             ),
         };
-        let hash = Sha256::digest(json((&request, kind, &invocation))?.as_bytes()).to_vec();
+        let fingerprint = if let Some(mentions) = &mentions {
+            json((&request, kind, &invocation, mentions))?
+        } else {
+            json((&request, kind, &invocation))?
+        };
+        let hash = Sha256::digest(fingerprint.as_bytes()).to_vec();
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
         let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
@@ -160,7 +185,10 @@ impl Service {
         )
         .await
         .map_err(database)?;
-        authorize(&tx, &actor.user.principal_id, &request.conversation_id).await?;
+        let scope = authorize(&tx, &actor.user.principal_id, &request.conversation_id).await?;
+        if mentions.is_some() && scope.kind != "channel" {
+            return Err(invalid("chat composition requires a channel"));
+        }
         if let Some(row) = tx.query_opt("SELECT request_hash,message_id FROM message_requests WHERE principal_id=$1 AND request_key=$2", &[&actor.user.principal_id,&request.request_key]).await.map_err(database)? {
             if row.get::<_, Vec<u8>>(0) != hash { return Err(AccessError::Conflict("request key already used with different content".into())); }
             let result = fetch(&tx, row.get(1)).await?;
@@ -179,6 +207,12 @@ impl Service {
         {
             return Err(invalid("reply target unavailable"));
         }
+        if let Some(mentions) = &mentions {
+            let targets=tx.query("SELECT p.id FROM principals p JOIN memberships m ON m.principal_id=p.id WHERE m.scope_id=$1 AND p.enabled AND p.kind IN ('human','bot') AND p.id=ANY($2) ORDER BY p.id FOR SHARE OF p", &[&scope.id,mentions]).await.map_err(database)?;
+            if targets.len() != mentions.len() {
+                return Err(invalid("mention target unavailable"));
+            }
+        }
         let result = insert(
             &tx,
             NewMessage {
@@ -190,6 +224,9 @@ impl Service {
             },
         )
         .await?;
+        if let Some(mentions) = &mentions {
+            tx.execute("INSERT INTO message_mentions(message_id,principal_id) SELECT $1,unnest($2::text[])", &[&result.base.id,mentions]).await.map_err(database)?;
+        }
         tx.execute(
             "INSERT INTO message_requests VALUES($1,$2,$3,$4)",
             &[

@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand};
 use commons_collaboration_api::{
-    CollaborationProxy, ConversationQuery, EditMessage, MessageQuery, SendBotMessage, SendMessage,
+    CollaborationProxy, ConversationQuery, EditMessage, MessageQuery, SendBotMessage,
+    SendChatMessage, SendMessage,
 };
 
 #[derive(Parser)]
@@ -10,6 +11,46 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    ChatSend {
+        channel_id: String,
+        text: String,
+        #[arg(long)]
+        request_key: String,
+        #[arg(long, default_value = "")]
+        reply_to: String,
+        #[arg(long)]
+        mention: Vec<String>,
+        #[arg(long)]
+        bot: bool,
+        #[arg(long, requires = "bot", default_value = "")]
+        invocation_id: String,
+    },
+    Chats {
+        #[arg(long, default_value = "")]
+        cursor: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
+    Mentions {
+        id: String,
+    },
+    Presence {
+        channel_id: String,
+        #[arg(action=clap::ArgAction::Set)]
+        present: bool,
+    },
+    Typing {
+        channel_id: String,
+        #[arg(action=clap::ArgAction::Set)]
+        typing: bool,
+    },
+    Activity {
+        channel_id: String,
+        #[arg(long, default_value = "")]
+        cursor: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
     BeginSync,
     Changes {
         cursor: String,
@@ -121,6 +162,72 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let connection = zbus::Connection::system().await?;
     let proxy = CollaborationProxy::new(&connection).await?;
     let user = match args.command {
+        Command::ChatSend {
+            channel_id,
+            text,
+            request_key,
+            reply_to,
+            mention,
+            bot,
+            invocation_id,
+        } => {
+            let request = SendChatMessage {
+                message: SendMessage {
+                    conversation_id: channel_id,
+                    text,
+                    request_key,
+                    reply_to,
+                },
+                mentions: mention,
+                as_bot: bot,
+                invocation_id,
+            };
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.send_chat_message(request).await?)?
+            );
+            None
+        }
+        Command::Chats { cursor, limit } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.list_chat_summaries(&cursor, limit).await?)?
+            );
+            None
+        }
+        Command::Mentions { id } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_message_mentions(&id).await?)?
+            );
+            None
+        }
+        Command::Presence {
+            channel_id,
+            present,
+        } => {
+            proxy.set_presence(&channel_id, present).await?;
+            None
+        }
+        Command::Typing { channel_id, typing } => {
+            proxy.set_typing(&channel_id, typing).await?;
+            None
+        }
+        Command::Activity {
+            channel_id,
+            cursor,
+            limit,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .get_channel_activity(&channel_id, &cursor, limit)
+                        .await?
+                )?
+            );
+            None
+        }
         Command::BeginSync => {
             println!("{}", serde_json::to_string(&proxy.begin_sync().await?)?);
             None

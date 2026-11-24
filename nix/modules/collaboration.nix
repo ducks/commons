@@ -55,6 +55,30 @@ in {
       default = 5;
       description = "Activity-independent empty wakeup interval; zero disables signals.";
     };
+    maxMentions = lib.mkOption {
+      type = lib.types.ints.between 0 100; default = 20;
+      description = "Explicit mention recipients per chat send; zero disables mentions.";
+    };
+    maxSummaryCount = lib.mkOption {
+      type = lib.types.ints.between 1 1000000; default = 1000;
+      description = "Unread/mention summary count cap; responses indicate saturation.";
+    };
+    maxActivityEntries = lib.mkOption {
+      type = lib.types.ints.between 1 100000; default = 10000;
+      description = "Global maximum principal/channel activity leases.";
+    };
+    presenceTtlSeconds = lib.mkOption {
+      type = lib.types.ints.between 1 3600; default = 60;
+      description = "Presence lease lifetime after a heartbeat.";
+    };
+    typingTtlSeconds = lib.mkOption {
+      type = lib.types.ints.between 1 60; default = 5;
+      description = "Typing lease lifetime, no greater than presence TTL.";
+    };
+    activityEnabled = lib.mkOption {
+      type = lib.types.bool; default = true;
+      description = "Enable ephemeral channel presence and typing independently of durable chat.";
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = import ../package.nix { inherit pkgs; application = "commons-collaboration"; };
@@ -62,6 +86,10 @@ in {
     };
   };
   config = lib.mkIf cfg.enable {
+    assertions = [{
+      assertion = cfg.typingTtlSeconds <= cfg.presenceTtlSeconds;
+      message = "Commons typing TTL must not exceed presence TTL.";
+    }];
     users.groups.commons-members = {};
     users.groups.commons-collaboration = {};
     users.users.commons-collaboration = {
@@ -92,7 +120,7 @@ in {
       serviceConfig = {
         Type = "dbus";
         BusName = "org.commons.Collaboration";
-        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes} --max-event-batch ${toString cfg.maxEventBatch} --retained-events ${toString cfg.retainedEvents} --wakeup-interval-seconds ${toString cfg.wakeupIntervalSeconds}";
+        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes} --max-event-batch ${toString cfg.maxEventBatch} --retained-events ${toString cfg.retainedEvents} --wakeup-interval-seconds ${toString cfg.wakeupIntervalSeconds} --max-mentions ${toString cfg.maxMentions} --max-summary-count ${toString cfg.maxSummaryCount} --max-activity-entries ${toString cfg.maxActivityEntries} --presence-ttl-seconds ${toString cfg.presenceTtlSeconds} --typing-ttl-seconds ${toString cfg.typingTtlSeconds} ${lib.optionalString (!cfg.activityEnabled) "--disable-activity"}";
         User = "commons-collaboration";
         Group = "commons-collaboration";
         UMask = "0077";

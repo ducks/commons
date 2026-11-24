@@ -1,9 +1,11 @@
 use clap::Parser;
-use commons_collaboration::Service;
+use commons_collaboration::{ChatConfig, Service};
 use commons_collaboration_api::{BUS_NAME, OBJECT_PATH};
 
 #[derive(Parser)]
 struct Args {
+    #[command(flatten)]
+    chat: ChatConfig,
     #[arg(long, env = "COMMONS_DATABASE_URL")]
     database_url: String,
     #[arg(long, default_value = "commons-members")]
@@ -30,6 +32,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         args.max_message_bytes,
         args.max_event_batch,
         args.retained_events,
+        args.chat,
     )
     .await?;
     let connection = zbus::connection::Builder::system()?

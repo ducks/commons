@@ -37,7 +37,7 @@ commonsctl ready
 GetCurrentUser has no caller-supplied identity argument. The service asks the
 system bus for the sender's authenticated UID and checks the current NSS
 account, current group membership and enabled database binding for each call.
-Readiness returns supported schema version 4, after a database query; it is
+Readiness returns supported schema version 5, after a database query; it is
 available to root or a currently bound eligible user.
 
 ## Disable and rebind
@@ -78,10 +78,10 @@ The service exclusively owns database `commons-collaboration`. Peer authenticati
 allows its matching service account; other local database roles are rejected for
 this database. The module does not enable PostgreSQL TCP listening.
 
-Startup creates schema version 4 or migrates versions 1-3 to 4 transactionally under
+Startup creates schema version 5 or migrates versions 1-4 to 5 transactionally under
 a database advisory lock. A partial migration rolls back. Unknown versions,
 including zero, fail startup rather than altering the database. Repeated startup
-at version 4 does not recreate or replace identities.
+at version 5 does not recreate or replace identities.
 
 Database connection loss exits the process so systemd can restart it; requests
 during recovery fail explicitly. PostgreSQL remains authoritative. Do not
@@ -103,3 +103,6 @@ substitute for the identity VM test.
 
 [DELIVERY.md](DELIVERY.md) documents durable catch-up, access-loss markers,
 read positions, retention and payload-free wakeups.
+
+[CHAT.md](CHAT.md) describes explicit mentions, unread summaries and bounded
+ephemeral presence/typing on the shared message foundation.

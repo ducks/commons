@@ -4,7 +4,7 @@ let
     sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I=";
   }) {};
 in pkgs.testers.runNixOSTest {
-  name = "commons-delivery";
+  name = "commons-chat";
   nodes.machine = { ... }: {
     imports = [ ./modules/collaboration.nix ];
     services.commons.collaboration.enable = true;
@@ -13,6 +13,11 @@ in pkgs.testers.runNixOSTest {
     services.commons.collaboration.maxEventBatch = 2;
     services.commons.collaboration.retainedEvents = 8;
     services.commons.collaboration.wakeupIntervalSeconds = 1;
+    services.commons.collaboration.maxMentions = 2;
+    services.commons.collaboration.maxSummaryCount = 2;
+    services.commons.collaboration.maxActivityEntries = 2;
+    services.commons.collaboration.presenceTtlSeconds = 4;
+    services.commons.collaboration.typingTtlSeconds = 1;
     users.users = {
       alice = { isNormalUser = true; uid = 1100; extraGroups = [ "commons-members" ]; };
       bob = { isNormalUser = true; uid = 1101; extraGroups = [ "commons-members" ]; };
@@ -22,6 +27,8 @@ in pkgs.testers.runNixOSTest {
     };
     environment.systemPackages = [ pkgs.dbus (pkgs.python3.withPackages (ps: [ ps.dbus-python ])) ];
     environment.etc."conversation-probe.py".source = ../tests/conversation-probe.py;
+    environment.etc."chat-probe.py".source = ../tests/chat-probe.py;
+    environment.etc."commons-004.sql".source = ../applications/collaboration/migrations/004-delivery.sql;
     environment.etc."commons-003.sql".source = ../applications/collaboration/migrations/003-messages.sql;
     environment.etc."commons-002.sql".source = ../applications/collaboration/migrations/002-conversations.sql;
     environment.etc."commons-001.sql".source = ../applications/collaboration/migrations/001-identities.sql;
@@ -79,10 +86,18 @@ in pkgs.testers.runNixOSTest {
     assert sql("SELECT version FROM commons_schema") == "3"
     assert sql("SELECT count(*) FROM information_schema.tables WHERE table_name='delivery_config'") == "0"
     sql("DROP TABLE delivery_events")
+    machine.succeed(run_as("commons-collaboration", "psql -d commons-collaboration -v ON_ERROR_STOP=1 -f /etc/commons-004.sql"))
+    sql("INSERT INTO delivery_config(cursor_key,retention) VALUES(decode(repeat('ab',32),'hex'),8); UPDATE commons_schema SET version=4; CREATE INDEX messages_unread ON messages(id)")
+    machine.succeed("systemctl reset-failed")
+    machine.fail("systemctl start commons-collaboration")
+    machine.succeed("systemctl stop commons-collaboration")
+    assert sql("SELECT version FROM commons_schema") == "4"
+    assert sql("SELECT count(*) FROM information_schema.tables WHERE table_name='message_mentions'") == "0"
+    sql("DROP INDEX messages_unread")
     machine.succeed("systemctl reset-failed")
     machine.succeed("commonsctl ready")
     machine.wait_for_unit("commons-collaboration.service")
-    assert sql("SELECT version FROM commons_schema") == "4"
+    assert sql("SELECT version FROM commons_schema") == "5"
     assert sql("SELECT account FROM principals WHERE linux_uid=1199") == "retired"
     denied(run_as("alice", "commonsctl whoami"))
     denied(run_as("outsider", "commonsctl whoami"))
@@ -149,7 +164,7 @@ in pkgs.testers.runNixOSTest {
     machine.succeed("systemctl reset-failed")
     machine.fail("systemctl start commons-collaboration")
     machine.succeed("systemctl stop commons-collaboration")
-    sql("UPDATE commons_schema SET version=4")
+    sql("UPDATE commons_schema SET version=5")
     machine.succeed("systemctl reset-failed")
     machine.succeed("systemctl start commons-collaboration")
     assert json.loads(machine.succeed(run_as("bob", "commonsctl whoami"))) == bob
@@ -157,6 +172,7 @@ in pkgs.testers.runNixOSTest {
     ${builtins.readFile ../tests/conversations.py}
     ${builtins.readFile ../tests/messages.py}
     ${builtins.readFile ../tests/delivery.py}
+    ${builtins.readFile ../tests/chat.py}
 
     machine.shutdown()
     machine.start()
@@ -168,7 +184,11 @@ in pkgs.testers.runNixOSTest {
     assert call("bob", "message", persisted["base"]["id"]) == persisted
     assert send("alice", topic2["id"], "persisted", persist_key) == persisted
     assert call("alice", "message", editing)["base"]["hidden"]
-    assert changes("bob", crash_cursor)["items"][0]["message_id"] == crash_message["base"]["id"]
+    assert changes("bob", crash_cursor)["items"] == []
+    assert call("bob", "message", crash_message["base"]["id"]) == crash_message
     assert call("bob", "read-position", topic["id"]) == read_persisted
+    assert summary("bob", cid) == chat_summary_persisted
+    assert call("bob", "mentions", chat_persisted["base"]["id"]) == [bob["principal_id"]]
+    assert activity("alice", cid)["items"] == []
   '';
 }

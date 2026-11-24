@@ -256,6 +256,12 @@ impl Service {
             .await?;
         }
         tx.commit().await.map_err(database)?;
+        if role == "none" {
+            self.activity
+                .lock()
+                .await
+                .remove(&(scope_id.into(), target.into()));
+        }
         Ok(())
     }
 
