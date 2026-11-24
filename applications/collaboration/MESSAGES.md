@@ -110,7 +110,8 @@ Scope locks are acquired before reading current membership or message bodies.
 This prevents a request that waits for revocation/hiding from using a stale
 snapshot. Unknown and inaccessible resources return the same AccessDenied.
 InvalidInput, InvalidCursor, Conflict and Unavailable use the existing typed
-error namespace. No mutation emits live signals yet.
+error namespace. Delivery uses reference-only journal entries and periodic empty wakeups; see
+DELIVERY.md.
 
 ## CLI example
 
@@ -139,6 +140,6 @@ user/bot/system variants in both conversation kinds, concurrent processes,
 idempotency, revision conflicts, moderator attribution, payload size boundaries,
 reply boundaries, private reads/history, revocation, forced hide/lock races,
 failed schema upgrades and persistence. API unit tests cover unsupported payload
-fallbacks. Durable event delivery and read positions belong to slice 004; chat
-and forum workflows, atomic topic opening and graphical rendering remain later
+fallbacks. Durable event delivery and read positions are documented in DELIVERY.md.
+Chat/forum workflows, atomic topic opening and graphical rendering remain later
 slices. The service still uses one serialized database connection.

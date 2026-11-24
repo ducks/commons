@@ -41,7 +41,11 @@ async fn fetch(tx: &Transaction<'_>, message: &str) -> Result<MessageEnvelope> {
         .ok_or_else(denied)?;
     Ok(envelope(&row))
 }
-async fn authorize(tx: &Transaction<'_>, caller: &str, conversation: &str) -> Result<Scope> {
+pub(crate) async fn authorize(
+    tx: &Transaction<'_>,
+    caller: &str,
+    conversation: &str,
+) -> Result<Scope> {
     id(conversation)?;
     let row = tx
         .query_opt(
@@ -73,6 +77,8 @@ async fn authorized_message(
 }
 async fn snapshot(tx: &Transaction<'_>, message: &str) -> Result<()> {
     tx.execute("INSERT INTO message_revisions SELECT id,revision,payload,hidden,updated_at_ms FROM messages WHERE id=$1", &[&message]).await.map_err(database)?;
+    let row=tx.query_one("SELECT c.scope_id,m.conversation_id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE m.id=$1", &[&message]).await.map_err(database)?;
+    crate::delivery::record(tx, row.get(0), row.get(1), message, "message_changed", None).await?;
     Ok(())
 }
 struct NewMessage<'a> {

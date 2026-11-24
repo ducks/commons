@@ -103,6 +103,7 @@ impl Service {
             tx.execute("INSERT INTO conversations(id,kind,scope_id,scope_kind,title) VALUES($1,'channel',$1,'channel',$2)",
                 &[&new_id, &name]).await.map_err(database)?;
         }
+        crate::delivery::record(&tx, &new_id, "", "", "scope_changed", None).await?;
         tx.commit().await.map_err(database)?;
         Ok(Scope {
             id: new_id,
@@ -129,6 +130,7 @@ impl Service {
         let new_id = uuid::Uuid::new_v4().to_string();
         tx.execute("INSERT INTO conversations(id,kind,scope_id,scope_kind,title) VALUES($1,'topic',$2,'space',$3)",
             &[&new_id, &space_id, &name]).await.map_err(database)?;
+        crate::delivery::record(&tx, space_id, &new_id, "", "conversation_changed", None).await?;
         tx.commit().await.map_err(database)?;
         Ok(Conversation {
             id: new_id,
@@ -237,6 +239,21 @@ impl Service {
             )
             .await
             .map_err(database)?;
+        }
+        if previous.as_deref() != if role == "none" { None } else { Some(role) } {
+            crate::delivery::record(
+                &tx,
+                scope_id,
+                "",
+                "",
+                if role == "none" {
+                    "access_lost"
+                } else {
+                    "scope_changed"
+                },
+                Some(target),
+            )
+            .await?;
         }
         tx.commit().await.map_err(database)?;
         Ok(())

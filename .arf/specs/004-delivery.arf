@@ -5,7 +5,7 @@ backup = "Fall back to authorized paginated refresh while retaining the event lo
 
 [context]
 id = "004-delivery"
-status = "pending"
+status = "in_progress"
 depends_on = ["003-messages"]
 branch = "feat/durable-delivery"
 spec = ".arf/SPEC.md"

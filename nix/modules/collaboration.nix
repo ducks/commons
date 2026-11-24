@@ -40,6 +40,21 @@ in {
       default = 65536;
       description = "Maximum UTF-8 source text bytes per message.";
     };
+    maxEventBatch = lib.mkOption {
+      type = lib.types.ints.between 1 1000;
+      default = 100;
+      description = "Maximum journal entries examined per catch-up request.";
+    };
+    retainedEvents = lib.mkOption {
+      type = lib.types.ints.between 1 1000000;
+      default = 10000;
+      description = "Maximum retained change references per principal.";
+    };
+    wakeupIntervalSeconds = lib.mkOption {
+      type = lib.types.ints.between 0 3600;
+      default = 5;
+      description = "Activity-independent empty wakeup interval; zero disables signals.";
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = import ../package.nix { inherit pkgs; application = "commons-collaboration"; };
@@ -77,7 +92,7 @@ in {
       serviceConfig = {
         Type = "dbus";
         BusName = "org.commons.Collaboration";
-        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes}";
+        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes} --max-event-batch ${toString cfg.maxEventBatch} --retained-events ${toString cfg.retainedEvents} --wakeup-interval-seconds ${toString cfg.wakeupIntervalSeconds}";
         User = "commons-collaboration";
         Group = "commons-collaboration";
         UMask = "0077";
