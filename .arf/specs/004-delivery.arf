@@ -5,7 +5,11 @@ backup = "Fall back to authorized paginated refresh while retaining the event lo
 
 [context]
 id = "004-delivery"
-status = "in_progress"
+status = "complete"
+implementation_commit = "4a02629adf1b553b5c3742add38004363776edf6"
+evidence = "Workspace tests, Documents regression, formatting, Clippy and Nix parsing passed. Full real NixOS/PostgreSQL/system-D-Bus suite passed in 69.44s: identity/access/message regression; schema-3-to-4 upgrade and failed-upgrade rollback; reference-only replay and ID-based reconciliation; private monotonic read positions and competing marks; membership loss/rejoin; journal failure rolling back message/counter/retry state; configured two-entry batches and eight-event retention with ResyncRequired; forced catch-up/revocation lock race; unauthorized listener receiving only empty wakeups; SIGKILL after commit before the first wakeup; durable cursor/read-state persistence through restart and reboot."
+validation_logs = ["/tmp/commons-delivery-checks-vm.log"]
+limitations = ["No graphical client yet; reconciliation tested through actual APIs with an ID-keyed consumer", "Event fan-out and storage scale with membership; retention is bounded per principal, not globally", "One serialized PostgreSQL connection; no throughput claim", "Wakeups are periodic empty broadcasts, default five seconds, optionally disabled for polling", "Clients must clear caches on feed AccessDenied and rebuild on ResyncRequired or InvalidCursor", "Presence, typing and chat/forum workflows remain subsequent slices", "Schema-4 downgrade/restore requires compatible backups and potentially client resync"]
 depends_on = ["003-messages"]
 branch = "feat/durable-delivery"
 spec = ".arf/SPEC.md"
