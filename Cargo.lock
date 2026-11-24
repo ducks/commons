@@ -238,6 +238,7 @@ name = "commons-collaboration-api"
 version = "20261123.0.0"
 dependencies = [
  "serde",
+ "serde_json",
  "zbus",
 ]
 

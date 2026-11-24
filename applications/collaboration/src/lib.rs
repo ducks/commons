@@ -1,7 +1,11 @@
 mod access;
 mod cursor;
+mod messages;
 use commons_collaboration_api::{
     AccessError, Conversation, ConversationPage, ConversationQuery, CurrentUser, Scope, ScopePage,
+};
+use commons_collaboration_api::{
+    EditMessage, MessageEnvelope, MessagePage, MessageQuery, SendBotMessage, SendMessage,
 };
 use nix::unistd::{Group, Uid, User, getgrouplist};
 use std::ffi::CString;
@@ -9,7 +13,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 2;
+pub const SCHEMA_VERSION: i32 = 3;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -27,11 +31,17 @@ fn conflict() -> fdo::Error {
     )
 }
 
+struct Actor {
+    user: CurrentUser,
+    kind: String,
+}
+
 pub struct Service {
     client: Mutex<Client>,
     group: String,
     cursor_key: [u8; 32],
     max_page_size: u32,
+    max_message_bytes: usize,
 }
 
 impl Service {
@@ -39,9 +49,13 @@ impl Service {
         database: &str,
         group: String,
         max_page_size: u32,
+        max_message_bytes: usize,
     ) -> Result<(Self, DatabaseTask), Box<dyn std::error::Error>> {
         if !(1..=1000).contains(&max_page_size) {
             return Err("max page size must be between 1 and 1000".into());
+        }
+        if !(1..=1_048_576).contains(&max_message_bytes) {
+            return Err("invalid message byte limit".into());
         }
         let (mut client, connection) = tokio_postgres::connect(database, NoTls).await?;
         let database_task = tokio::spawn(connection);
@@ -75,6 +89,12 @@ impl Service {
             tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
                 .await?;
         }
+        if previous <= 2 {
+            tx.batch_execute(include_str!("../migrations/003-messages.sql"))
+                .await?;
+            tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
+                .await?;
+        }
         tx.commit().await?;
         let mut cursor_key = [0; 32];
         cursor_key[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
@@ -85,6 +105,7 @@ impl Service {
                 group,
                 cursor_key,
                 max_page_size,
+                max_message_bytes,
             },
             database_task,
         ))
@@ -140,25 +161,80 @@ impl Service {
         client: &C,
         uid: u32,
     ) -> fdo::Result<CurrentUser> {
+        let actor = self.actor_with(client, uid).await?;
+        if actor.kind != "human" {
+            return Err(denied());
+        }
+        Ok(actor.user)
+    }
+
+    async fn actor_with<C: tokio_postgres::GenericClient + Sync>(
+        &self,
+        client: &C,
+        uid: u32,
+    ) -> fdo::Result<Actor> {
         let user = User::from_uid(Uid::from_raw(uid))
             .map_err(internal)?
             .ok_or_else(denied)?;
         self.eligible(&user)?;
         let row = client.query_opt(
-            "SELECT id, account FROM principals WHERE linux_uid=$1 AND enabled AND kind='human' FOR SHARE",
+            "SELECT id, account, kind FROM principals WHERE linux_uid=$1 AND enabled AND kind IN ('human','bot') FOR SHARE",
             &[&i64::from(uid)],
         ).await.map_err(internal)?.ok_or_else(denied)?;
         let account: String = row.get(1);
         if account != user.name {
             return Err(denied());
         }
-        Ok(CurrentUser {
-            principal_id: row.get(0),
-            account,
-            uid,
+        Ok(Actor {
+            kind: row.get(2),
+            user: CurrentUser {
+                principal_id: row.get(0),
+                account,
+                uid,
+            },
         })
     }
 
+    async fn bind_account(&self, account: &str, kind: &str) -> fdo::Result<CurrentUser> {
+        let user = self.account(account)?;
+        let uid = i64::from(user.uid.as_raw());
+        let mut client = self.client.lock().await;
+        let tx = client.transaction().await.map_err(internal)?;
+        tx.execute("SELECT pg_advisory_xact_lock(2026112302)", &[])
+            .await
+            .map_err(internal)?;
+        let rows = tx.query(
+            "SELECT id, account, linux_uid, enabled, kind FROM principals WHERE account=$1 OR linux_uid=$2",
+            &[&account, &uid],
+        ).await.map_err(internal)?;
+        let id = if let Some(row) = rows.first() {
+            if rows.len() != 1
+                || row.get::<_, String>(1) != account
+                || row.get::<_, i64>(2) != uid
+                || !row.get::<_, bool>(3)
+                || row.get::<_, String>(4) != kind
+            {
+                return Err(conflict());
+            }
+            row.get::<_, String>(0)
+        } else {
+            let id = uuid::Uuid::new_v4().to_string();
+            tx.execute(
+                "INSERT INTO principals(id,kind,account,linux_uid) VALUES($1,$4,$2,$3)",
+                &[&id, &account, &uid, &kind],
+            )
+            .await
+            .map_err(internal)?;
+            id
+        };
+        Self::reserve(&tx, &user, &id).await?;
+        tx.commit().await.map_err(internal)?;
+        Ok(CurrentUser {
+            principal_id: id,
+            account: user.name,
+            uid: user.uid.as_raw(),
+        })
+    }
     async fn reserve(tx: &Transaction<'_>, user: &User, principal: &str) -> fdo::Result<()> {
         let uid = i64::from(user.uid.as_raw());
         let conflicts = tx
@@ -185,6 +261,114 @@ impl Service {
 
 #[zbus::interface(name = "org.commons.Collaboration1")]
 impl Service {
+    async fn bind_bot(
+        &self,
+        account: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<CurrentUser> {
+        Self::administrator(connection, &header).await?;
+        self.bind_account(account, "bot").await
+    }
+    async fn send_user_message(
+        &self,
+        request: SendMessage,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessageEnvelope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.send(uid, request, None).await
+    }
+    async fn send_bot_message(
+        &self,
+        request: SendBotMessage,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessageEnvelope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.send(uid, request.message, Some(request.invocation_id))
+            .await
+    }
+    async fn get_message(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessageEnvelope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.read_message(uid, id).await
+    }
+    async fn list_messages(
+        &self,
+        query: MessageQuery,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessagePage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.message_page(uid, query, false).await
+    }
+    async fn edit_message(
+        &self,
+        request: EditMessage,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessageEnvelope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.change_message(uid, request, false).await
+    }
+    async fn hide_message(
+        &self,
+        id: &str,
+        expected_revision: u64,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessageEnvelope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.change_message(
+            uid,
+            EditMessage {
+                message_id: id.into(),
+                expected_revision,
+                text: String::new(),
+            },
+            true,
+        )
+        .await
+    }
+    async fn message_history(
+        &self,
+        id: &str,
+        cursor: &str,
+        limit: u32,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessagePage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.message_page(
+            uid,
+            MessageQuery {
+                conversation_id: id.into(),
+                cursor: cursor.into(),
+                limit,
+            },
+            true,
+        )
+        .await
+    }
     async fn create_space(
         &self,
         title: &str,
@@ -327,43 +511,7 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<CurrentUser> {
         Self::administrator(connection, &header).await?;
-        let user = self.account(account)?;
-        let uid = i64::from(user.uid.as_raw());
-        let mut client = self.client.lock().await;
-        let tx = client.transaction().await.map_err(internal)?;
-        tx.execute("SELECT pg_advisory_xact_lock(2026112302)", &[])
-            .await
-            .map_err(internal)?;
-        let rows = tx.query(
-            "SELECT id, account, linux_uid, enabled FROM principals WHERE account=$1 OR linux_uid=$2",
-            &[&account, &uid],
-        ).await.map_err(internal)?;
-        let id = if let Some(row) = rows.first() {
-            if rows.len() != 1
-                || row.get::<_, String>(1) != account
-                || row.get::<_, i64>(2) != uid
-                || !row.get::<_, bool>(3)
-            {
-                return Err(conflict());
-            }
-            row.get::<_, String>(0)
-        } else {
-            let id = uuid::Uuid::new_v4().to_string();
-            tx.execute(
-                "INSERT INTO principals(id,kind,account,linux_uid) VALUES($1,'human',$2,$3)",
-                &[&id, &account, &uid],
-            )
-            .await
-            .map_err(internal)?;
-            id
-        };
-        Self::reserve(&tx, &user, &id).await?;
-        tx.commit().await.map_err(internal)?;
-        Ok(CurrentUser {
-            principal_id: id,
-            account: user.name,
-            uid: user.uid.as_raw(),
-        })
+        self.bind_account(account, "human").await
     }
 
     async fn disable_user(
@@ -376,7 +524,7 @@ impl Service {
         let client = self.client.lock().await;
         if client
             .execute(
-                "UPDATE principals SET enabled=FALSE WHERE id=$1",
+                "UPDATE principals SET enabled=FALSE WHERE id=$1 AND kind<>'system'",
                 &[&principal_id],
             )
             .await
@@ -405,7 +553,7 @@ impl Service {
             .map_err(internal)?;
         let row = tx
             .query_opt(
-                "SELECT linux_uid,enabled FROM principals WHERE id=$1 FOR UPDATE",
+                "SELECT linux_uid,enabled FROM principals WHERE id=$1 AND kind IN ('human','bot') FOR UPDATE",
                 &[&principal_id],
             )
             .await

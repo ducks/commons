@@ -35,6 +35,11 @@ in {
       default = 100;
       description = "Maximum number of visible entries in a conversation or space page.";
     };
+    maxMessageBytes = lib.mkOption {
+      type = lib.types.ints.between 1 1048576;
+      default = 65536;
+      description = "Maximum UTF-8 source text bytes per message.";
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = import ../package.nix { inherit pkgs; application = "commons-collaboration"; };
@@ -72,7 +77,7 @@ in {
       serviceConfig = {
         Type = "dbus";
         BusName = "org.commons.Collaboration";
-        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize}";
+        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes}";
         User = "commons-collaboration";
         Group = "commons-collaboration";
         UMask = "0077";

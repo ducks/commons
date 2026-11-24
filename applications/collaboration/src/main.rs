@@ -10,13 +10,20 @@ struct Args {
     member_group: String,
     #[arg(long, default_value_t = 100)]
     max_page_size: u32,
+    #[arg(long, default_value_t = 65536)]
+    max_message_bytes: usize,
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
-    let (service, database_task) =
-        Service::connect(&args.database_url, args.member_group, args.max_page_size).await?;
+    let (service, database_task) = Service::connect(
+        &args.database_url,
+        args.member_group,
+        args.max_page_size,
+        args.max_message_bytes,
+    )
+    .await?;
     let _connection = zbus::connection::Builder::system()?
         .name(BUS_NAME)?
         .serve_at(OBJECT_PATH, service)?

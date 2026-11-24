@@ -1,5 +1,7 @@
 use clap::{Parser, Subcommand};
-use commons_collaboration_api::{CollaborationProxy, ConversationQuery};
+use commons_collaboration_api::{
+    CollaborationProxy, ConversationQuery, EditMessage, MessageQuery, SendBotMessage, SendMessage,
+};
 
 #[derive(Parser)]
 struct Args {
@@ -8,6 +10,47 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    BindBot {
+        account: String,
+    },
+    Send {
+        conversation_id: String,
+        text: String,
+        #[arg(long)]
+        request_key: String,
+        #[arg(long, default_value = "")]
+        reply_to: String,
+        #[arg(long)]
+        bot: bool,
+        #[arg(long, requires = "bot", default_value = "")]
+        invocation_id: String,
+    },
+    Message {
+        id: String,
+    },
+    Messages {
+        conversation_id: String,
+        #[arg(long, default_value = "")]
+        cursor: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
+    History {
+        id: String,
+        #[arg(long, default_value = "")]
+        cursor: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
+    Edit {
+        id: String,
+        expected_revision: u64,
+        text: String,
+    },
+    Hide {
+        id: String,
+        expected_revision: u64,
+    },
     CreateSpace {
         title: String,
     },
@@ -65,6 +108,93 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let connection = zbus::Connection::system().await?;
     let proxy = CollaborationProxy::new(&connection).await?;
     let user = match args.command {
+        Command::BindBot { account } => Some(proxy.bind_bot(&account).await?),
+        Command::Send {
+            conversation_id,
+            text,
+            request_key,
+            reply_to,
+            bot,
+            invocation_id,
+        } => {
+            let request = SendMessage {
+                conversation_id,
+                text,
+                request_key,
+                reply_to,
+            };
+            let message = if bot {
+                proxy
+                    .send_bot_message(SendBotMessage {
+                        message: request,
+                        invocation_id,
+                    })
+                    .await?
+            } else {
+                proxy.send_user_message(request).await?
+            };
+            println!("{}", serde_json::to_string(&message)?);
+            None
+        }
+        Command::Message { id } => {
+            println!("{}", serde_json::to_string(&proxy.get_message(&id).await?)?);
+            None
+        }
+        Command::Messages {
+            conversation_id,
+            cursor,
+            limit,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .list_messages(MessageQuery {
+                            conversation_id,
+                            cursor,
+                            limit
+                        })
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::History { id, cursor, limit } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.message_history(&id, &cursor, limit).await?)?
+            );
+            None
+        }
+        Command::Edit {
+            id,
+            expected_revision,
+            text,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .edit_message(EditMessage {
+                            message_id: id,
+                            expected_revision,
+                            text
+                        })
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::Hide {
+            id,
+            expected_revision,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.hide_message(&id, expected_revision).await?)?
+            );
+            None
+        }
         Command::CreateSpace { title } => {
             println!(
                 "{}",

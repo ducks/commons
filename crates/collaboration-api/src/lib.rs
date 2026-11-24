@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
+mod messages;
+pub use messages::*;
 
 pub const BUS_NAME: &str = "org.commons.Collaboration";
 pub const OBJECT_PATH: &str = "/org/commons/Collaboration";
@@ -66,6 +68,23 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn send_user_message(&self, request: SendMessage) -> Result<MessageEnvelope, AccessError>;
+    fn send_bot_message(&self, request: SendBotMessage) -> Result<MessageEnvelope, AccessError>;
+    fn get_message(&self, id: &str) -> Result<MessageEnvelope, AccessError>;
+    fn list_messages(&self, query: MessageQuery) -> Result<MessagePage, AccessError>;
+    fn edit_message(&self, request: EditMessage) -> Result<MessageEnvelope, AccessError>;
+    fn hide_message(
+        &self,
+        id: &str,
+        expected_revision: u64,
+    ) -> Result<MessageEnvelope, AccessError>;
+    fn message_history(
+        &self,
+        id: &str,
+        cursor: &str,
+        limit: u32,
+    ) -> Result<MessagePage, AccessError>;
+    fn bind_bot(&self, account: &str) -> zbus::Result<CurrentUser>;
     fn create_space(&self, title: &str) -> Result<Scope, AccessError>;
     fn create_channel(&self, title: &str) -> Result<Conversation, AccessError>;
     fn create_topic(&self, space_id: &str, title: &str) -> Result<Conversation, AccessError>;
