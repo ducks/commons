@@ -1,11 +1,15 @@
-use commons_collaboration_api::CurrentUser;
+mod access;
+mod cursor;
+use commons_collaboration_api::{
+    AccessError, Conversation, ConversationPage, ConversationQuery, CurrentUser, Scope, ScopePage,
+};
 use nix::unistd::{Group, Uid, User, getgrouplist};
 use std::ffi::CString;
 use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 1;
+pub const SCHEMA_VERSION: i32 = 2;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -26,13 +30,19 @@ fn conflict() -> fdo::Error {
 pub struct Service {
     client: Mutex<Client>,
     group: String,
+    cursor_key: [u8; 32],
+    max_page_size: u32,
 }
 
 impl Service {
     pub async fn connect(
         database: &str,
         group: String,
+        max_page_size: u32,
     ) -> Result<(Self, DatabaseTask), Box<dyn std::error::Error>> {
+        if !(1..=1000).contains(&max_page_size) {
+            return Err("max page size must be between 1 and 1000".into());
+        }
         let (mut client, connection) = tokio_postgres::connect(database, NoTls).await?;
         let database_task = tokio::spawn(connection);
         let tx = client.transaction().await?;
@@ -48,24 +58,33 @@ impl Service {
         let version = tx
             .query_opt("SELECT version FROM commons_schema", &[])
             .await?;
-        match version {
+        let previous = match version {
             None => {
                 tx.batch_execute(include_str!("../migrations/001-identities.sql"))
                     .await?;
-                tx.execute(
-                    "INSERT INTO commons_schema(version) VALUES ($1)",
-                    &[&SCHEMA_VERSION],
-                )
-                .await?;
+                tx.execute("INSERT INTO commons_schema(version) VALUES ($1)", &[&1_i32])
+                    .await?;
+                1
             }
-            Some(row) if row.get::<_, i32>(0) == SCHEMA_VERSION => {}
+            Some(row) if (1..=SCHEMA_VERSION).contains(&row.get::<_, i32>(0)) => row.get(0),
             Some(_) => return Err("unsupported collaboration database schema".into()),
+        };
+        if previous == 1 {
+            tx.batch_execute(include_str!("../migrations/002-conversations.sql"))
+                .await?;
+            tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
+                .await?;
         }
         tx.commit().await?;
+        let mut cursor_key = [0; 32];
+        cursor_key[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
+        cursor_key[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
         Ok((
             Self {
                 client: Mutex::new(client),
                 group,
+                cursor_key,
+                max_page_size,
             },
             database_task,
         ))
@@ -112,13 +131,21 @@ impl Service {
     }
 
     async fn current(&self, uid: u32) -> fdo::Result<CurrentUser> {
+        let client = self.client.lock().await;
+        self.current_with(&*client, uid).await
+    }
+
+    async fn current_with<C: tokio_postgres::GenericClient + Sync>(
+        &self,
+        client: &C,
+        uid: u32,
+    ) -> fdo::Result<CurrentUser> {
         let user = User::from_uid(Uid::from_raw(uid))
             .map_err(internal)?
             .ok_or_else(denied)?;
         self.eligible(&user)?;
-        let client = self.client.lock().await;
         let row = client.query_opt(
-            "SELECT id, account FROM principals WHERE linux_uid=$1 AND enabled AND kind='human'",
+            "SELECT id, account FROM principals WHERE linux_uid=$1 AND enabled AND kind='human' FOR SHARE",
             &[&i64::from(uid)],
         ).await.map_err(internal)?.ok_or_else(denied)?;
         let account: String = row.get(1);
@@ -158,6 +185,113 @@ impl Service {
 
 #[zbus::interface(name = "org.commons.Collaboration1")]
 impl Service {
+    async fn create_space(
+        &self,
+        title: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Scope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.new_scope(uid, "space", title).await
+    }
+
+    async fn create_channel(
+        &self,
+        title: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Conversation, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        let scope = self.new_scope(uid, "channel", title).await?;
+        Ok(Conversation {
+            id: scope.id.clone(),
+            kind: "channel".into(),
+            scope_id: scope.id,
+            title: scope.title,
+            role: scope.role,
+        })
+    }
+
+    async fn create_topic(
+        &self,
+        space_id: &str,
+        title: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Conversation, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.new_topic(uid, space_id, title).await
+    }
+
+    async fn get_space(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Scope, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.read_space(uid, id).await
+    }
+
+    async fn get_conversation(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Conversation, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.read_conversation(uid, id).await
+    }
+
+    async fn list_spaces(
+        &self,
+        cursor: &str,
+        limit: u32,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ScopePage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.spaces(uid, cursor, limit).await
+    }
+
+    async fn list_conversations(
+        &self,
+        query: ConversationQuery,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ConversationPage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.conversations(uid, query).await
+    }
+
+    async fn set_member(
+        &self,
+        scope_id: &str,
+        principal_id: &str,
+        role: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.change_member(uid, scope_id, principal_id, role).await
+    }
+
     async fn get_current_user(
         &self,
         #[zbus(connection)] connection: &Connection,

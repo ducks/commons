@@ -30,6 +30,11 @@ let
 in {
   options.services.commons.collaboration = {
     enable = lib.mkEnableOption "Commons Collaboration";
+    maxPageSize = lib.mkOption {
+      type = lib.types.ints.between 1 1000;
+      default = 100;
+      description = "Maximum number of visible entries in a conversation or space page.";
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = import ../package.nix { inherit pkgs; application = "commons-collaboration"; };
@@ -67,7 +72,7 @@ in {
       serviceConfig = {
         Type = "dbus";
         BusName = "org.commons.Collaboration";
-        ExecStart = "${cfg.package}/bin/commons-collaboration";
+        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize}";
         User = "commons-collaboration";
         Group = "commons-collaboration";
         UMask = "0077";
