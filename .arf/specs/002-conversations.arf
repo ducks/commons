@@ -5,7 +5,11 @@ backup = "Disable creation endpoints while preserving data; revert additive beha
 
 [context]
 id = "002-conversations"
-status = "pending"
+status = "complete"
+implementation_commit = "e35f411e91696bf6a44494ca36cf39629edc174d"
+evidence = "Workspace tests, Documents service/CLI regression, cursor validation, formatting, Clippy and Nix syntax checks passed. Full real NixOS/PostgreSQL/D-Bus suite passed in 213.49s: identity regression, schema-1 upgrade and failed-upgrade rollback, owner/moderator/member permissions, private metadata denial, topic inheritance, caller/filter/page-bound cursors, configured two-entry cap, existing-connection revocation, forced blocked reader/writer revocation and reboot persistence."
+validation_logs = ["/tmp/commons-conversations-verified-checks.log", "/tmp/commons-conversations-vm-verified.log"]
+limitations = ["Conversation metadata only; messages remain slice 003", "Ownership transfer and scope deletion are deferred", "Pagination is a live ID-ordered view with five-minute cursors invalidated by service restart", "Schema-1 binaries require a matching backup rather than direct downgrade from schema 2"]
 depends_on = ["001-identities"]
 branch = "feat/conversation-access"
 spec = ".arf/SPEC.md"
