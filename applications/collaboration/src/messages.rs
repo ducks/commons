@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 use tokio_postgres::{Row, Transaction};
 
 type Result<T> = std::result::Result<T, AccessError>;
-const SYSTEM: &str = "00000000-0000-0000-0000-000000000002";
+pub(crate) const SYSTEM: &str = "00000000-0000-0000-0000-000000000002";
 const COLUMNS: &str = "id,conversation_id,author_id,position,revision,COALESCE(reply_to,'') AS reply_to,created_at_ms,updated_at_ms,hidden,kind,payload_version,COALESCE(payload::text,'') AS payload";
 
 fn envelope(row: &Row) -> MessageEnvelope {
@@ -30,7 +30,7 @@ fn envelope(row: &Row) -> MessageEnvelope {
     }
     .sanitized()
 }
-async fn fetch(tx: &Transaction<'_>, message: &str) -> Result<MessageEnvelope> {
+pub(crate) async fn fetch(tx: &Transaction<'_>, message: &str) -> Result<MessageEnvelope> {
     let row = tx
         .query_opt(
             &format!("SELECT {COLUMNS} FROM messages WHERE id=$1"),
@@ -81,14 +81,17 @@ async fn snapshot(tx: &Transaction<'_>, message: &str) -> Result<()> {
     crate::delivery::record(tx, row.get(0), row.get(1), message, "message_changed", None).await?;
     Ok(())
 }
-struct NewMessage<'a> {
-    conversation: &'a str,
-    author: &'a str,
-    kind: &'a str,
-    payload: &'a str,
-    reply: &'a str,
+pub(crate) struct NewMessage<'a> {
+    pub(crate) conversation: &'a str,
+    pub(crate) author: &'a str,
+    pub(crate) kind: &'a str,
+    pub(crate) payload: &'a str,
+    pub(crate) reply: &'a str,
 }
-async fn insert(tx: &Transaction<'_>, message: NewMessage<'_>) -> Result<MessageEnvelope> {
+pub(crate) async fn insert(
+    tx: &Transaction<'_>,
+    message: NewMessage<'_>,
+) -> Result<MessageEnvelope> {
     let row = tx.query_one("UPDATE conversations SET next_position=next_position+1 WHERE id=$1 RETURNING next_position-1", &[&message.conversation]).await.map_err(database)?;
     let position: i64 = row.get(0);
     let new_id = uuid::Uuid::new_v4().to_string();
@@ -97,7 +100,7 @@ async fn insert(tx: &Transaction<'_>, message: NewMessage<'_>) -> Result<Message
     snapshot(tx, &new_id).await?;
     fetch(tx, &new_id).await
 }
-fn json(value: impl serde::Serialize) -> Result<String> {
+pub(crate) fn json(value: impl serde::Serialize) -> Result<String> {
     serde_json::to_string(&value).map_err(|_| invalid("invalid message payload"))
 }
 fn conflict(revision: u64) -> AccessError {
@@ -105,7 +108,7 @@ fn conflict(revision: u64) -> AccessError {
 }
 
 impl Service {
-    fn validate_text(&self, text: &str) -> Result<()> {
+    pub(crate) fn validate_text(&self, text: &str) -> Result<()> {
         if text.trim().is_empty() || text.len() > self.max_message_bytes || text.contains('\0') {
             return Err(invalid(
                 "message must be nonblank UTF-8 text within the configured byte limit, without NUL",
@@ -194,6 +197,19 @@ impl Service {
             let result = fetch(&tx, row.get(1)).await?;
             tx.commit().await.map_err(database)?;
             return Ok(result);
+        }
+        let closed: bool = tx
+            .query_one(
+                "SELECT closed FROM conversations WHERE id=$1",
+                &[&request.conversation_id],
+            )
+            .await
+            .map_err(database)?
+            .get(0);
+        if closed {
+            return Err(AccessError::TopicClosed(
+                "topic is closed to new replies".into(),
+            ));
         }
         if !request.reply_to.is_empty()
             && tx

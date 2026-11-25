@@ -62,8 +62,8 @@ See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
 [.arf/ROADMAP.md](.arf/ROADMAP.md) for implementation slices, and
 [.arf/README.md](.arf/README.md) for the in-repository ARF workflow.
 Documents, collaboration identities, and conversation metadata/access rules
-and shared message operations are implemented, along with CLI/API chat workflows.
-Forum workflows, profiles/settings and the desktop client remain planned.
+and shared message operations are implemented, along with CLI/API chat and forum
+workflows. Profiles/settings and the desktop client remain planned.
 
 ## Collaboration identity service
 
@@ -87,3 +87,6 @@ catch-up, access-loss markers, per-user read state and restart recovery.
 
 [The chat guide](applications/collaboration/CHAT.md) covers channel composition,
 explicit mentions, unread summaries and expiring presence/typing leases.
+
+[The forum guide](applications/collaboration/FORUM.md) covers atomic topic
+creation, shared replies and revision-checked close/reopen/rename operations.

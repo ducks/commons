@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
+mod forum;
+pub use forum::*;
 mod chat;
 pub use chat::*;
 mod delivery;
@@ -20,6 +22,7 @@ pub enum AccessError {
     InvalidCursor(String),
     ResyncRequired(String),
     Conflict(String),
+    TopicClosed(String),
     CapacityExceeded(String),
     Unavailable(String),
 }
@@ -74,6 +77,21 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn open_topic(&self, request: OpenTopic) -> Result<OpenedTopic, AccessError>;
+    fn get_topic(&self, id: &str) -> Result<ForumTopic, AccessError>;
+    fn list_topics(&self, query: ForumTopicQuery) -> Result<ForumTopicPage, AccessError>;
+    fn set_topic_closed(
+        &self,
+        id: &str,
+        expected_revision: u64,
+        closed: bool,
+    ) -> Result<ForumTopic, AccessError>;
+    fn rename_topic(
+        &self,
+        id: &str,
+        expected_revision: u64,
+        title: &str,
+    ) -> Result<ForumTopic, AccessError>;
     fn send_chat_message(&self, request: SendChatMessage) -> Result<MessageEnvelope, AccessError>;
     fn list_chat_summaries(&self, cursor: &str, limit: u32)
     -> Result<ChatSummaryPage, AccessError>;

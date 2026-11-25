@@ -144,5 +144,4 @@ make collaboration-vm-test covers failed migration rollback, atomic event failur
 reference-only replay, client reconciliation, current authorization after a forced
 lock wait, membership loss/rejoin, cursor misuse/retention, bounded batches,
 per-user monotonic read state, an unauthorized signal listener, SIGKILL after
-commit before the first wakeup, restart and reboot. CHAT.md describes channel summaries and presence/typing. The desktop UI and
-full forum workflows remain subsequent slices.
+commit before the first wakeup, restart and reboot. CHAT.md describes channel summaries and presence/typing. FORUM.md describes topic workflows. The desktop UI remains a subsequent slice.

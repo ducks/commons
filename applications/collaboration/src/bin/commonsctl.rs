@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
 use commons_collaboration_api::{
-    CollaborationProxy, ConversationQuery, EditMessage, MessageQuery, SendBotMessage,
-    SendChatMessage, SendMessage,
+    CollaborationProxy, ConversationQuery, EditMessage, ForumTopicQuery, MessageQuery, OpenTopic,
+    SendBotMessage, SendChatMessage, SendMessage,
 };
 
 #[derive(Parser)]
@@ -11,6 +11,38 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    OpenTopic {
+        space_id: String,
+        title: String,
+        text: String,
+        #[arg(long)]
+        request_key: String,
+    },
+    Topic {
+        id: String,
+    },
+    Topics {
+        space_id: String,
+        #[arg(long, default_value = "")]
+        state: String,
+        #[arg(long, default_value = "")]
+        cursor: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
+    CloseTopic {
+        id: String,
+        expected_revision: u64,
+    },
+    ReopenTopic {
+        id: String,
+        expected_revision: u64,
+    },
+    RenameTopic {
+        id: String,
+        expected_revision: u64,
+        title: String,
+    },
     ChatSend {
         channel_id: String,
         text: String,
@@ -162,6 +194,89 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let connection = zbus::Connection::system().await?;
     let proxy = CollaborationProxy::new(&connection).await?;
     let user = match args.command {
+        Command::OpenTopic {
+            space_id,
+            title,
+            text,
+            request_key,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .open_topic(OpenTopic {
+                            space_id,
+                            title,
+                            text,
+                            request_key
+                        })
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::Topic { id } => {
+            println!("{}", serde_json::to_string(&proxy.get_topic(&id).await?)?);
+            None
+        }
+        Command::Topics {
+            space_id,
+            state,
+            cursor,
+            limit,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .list_topics(ForumTopicQuery {
+                            space_id,
+                            state,
+                            cursor,
+                            limit
+                        })
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::CloseTopic {
+            id,
+            expected_revision,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy.set_topic_closed(&id, expected_revision, true).await?
+                )?
+            );
+            None
+        }
+        Command::ReopenTopic {
+            id,
+            expected_revision,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .set_topic_closed(&id, expected_revision, false)
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::RenameTopic {
+            id,
+            expected_revision,
+            title,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.rename_topic(&id, expected_revision, &title).await?)?
+            );
+            None
+        }
         Command::ChatSend {
             channel_id,
             text,

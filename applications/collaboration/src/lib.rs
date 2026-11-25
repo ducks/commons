@@ -3,13 +3,15 @@ mod chat;
 pub use chat::ChatConfig;
 mod cursor;
 mod delivery;
+mod forum;
 mod messages;
 use commons_collaboration_api::{
     AccessError, ActivityPage, ChangePage, ChatSummaryPage, Conversation, ConversationPage,
     ConversationQuery, CurrentUser, ReadPosition, Scope, ScopePage, SendChatMessage,
 };
 use commons_collaboration_api::{
-    EditMessage, MessageEnvelope, MessagePage, MessageQuery, SendBotMessage, SendMessage,
+    EditMessage, ForumTopic, ForumTopicPage, ForumTopicQuery, MessageEnvelope, MessagePage,
+    MessageQuery, OpenTopic, OpenedTopic, SendBotMessage, SendMessage,
 };
 use nix::unistd::{Group, Uid, User, getgrouplist};
 use std::ffi::CString;
@@ -17,7 +19,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 5;
+pub const SCHEMA_VERSION: i32 = 6;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -119,6 +121,10 @@ impl Service {
         }
         if previous <= 4 {
             tx.batch_execute(include_str!("../migrations/005-chat.sql"))
+                .await?;
+        }
+        if previous <= 5 {
+            tx.batch_execute(include_str!("../migrations/006-forum.sql"))
                 .await?;
         }
         tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
@@ -308,6 +314,77 @@ impl Service {
 
 #[zbus::interface(name = "org.commons.Collaboration1")]
 impl Service {
+    async fn open_topic(
+        &self,
+        request: OpenTopic,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<OpenedTopic, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.open_forum_topic(uid, request).await
+    }
+    async fn get_topic(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ForumTopic, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.forum_topic(uid, id).await
+    }
+    async fn list_topics(
+        &self,
+        query: ForumTopicQuery,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ForumTopicPage, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.forum_topics(uid, query).await
+    }
+    async fn set_topic_closed(
+        &self,
+        id: &str,
+        expected_revision: u64,
+        closed: bool,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ForumTopic, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.change_topic(
+            uid,
+            id,
+            expected_revision,
+            forum::TopicChange::State(closed),
+        )
+        .await
+    }
+    async fn rename_topic(
+        &self,
+        id: &str,
+        expected_revision: u64,
+        title: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ForumTopic, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.change_topic(
+            uid,
+            id,
+            expected_revision,
+            forum::TopicChange::Title(title.into()),
+        )
+        .await
+    }
     async fn send_chat_message(
         &self,
         request: SendChatMessage,

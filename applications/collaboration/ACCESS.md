@@ -5,8 +5,8 @@ are in commons-collaboration-api. All new methods resolve the authenticated
 caller; there is no request field for an acting user or author.
 
 These methods create conversation metadata. Shared messages are documented in
-[MESSAGES.md](MESSAGES.md). DELIVERY.md covers catch-up. Atomic topic opening and a graphical
-interface remain later slices.
+[MESSAGES.md](MESSAGES.md). DELIVERY.md covers catch-up; FORUM.md adds atomic topic opening and moderation.
+A graphical interface remains a later slice.
 
 ## Resources and roles
 
@@ -115,7 +115,7 @@ The channel stays private until its own membership is granted.
 ## Schema and validation
 
 Schema 2 adds access scopes, memberships and conversations with constraints
-preventing channel/space mismatches. Current startup migrates schemas 1-4 to schema 5, preserving
+preventing channel/space mismatches. Current startup migrates schemas 1-5 to schema 6, preserving
 principals/reservations. See MESSAGES.md for the message schema. Failed migrations retain the prior
 version and data. A schema-1 binary cannot read a schema-2 database; restore a
 matching backup instead of downgrading the binary alone.

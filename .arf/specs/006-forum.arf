@@ -5,7 +5,11 @@ backup = "Disable new forum mutation paths while preserving shared messages and 
 
 [context]
 id = "006-forum"
-status = "pending"
+status = "complete"
+implementation_commit = "89db115820c29046cb4011699f70c57c05b50e44"
+evidence = "Workspace tests, Documents regression, formatting, Clippy and Nix parsing passed. Full real NixOS/PostgreSQL/system-D-Bus suite passed in 100.39s: prior identity/access/message/delivery/chat regressions; seeded schema-5 topic/message preservation and partial-migration rollback; atomic topic/opening/journal/retry failure recovery; concurrent identical creations and competing metadata edits; human/bot replies through shared messages; bounded topic and message navigation, private list/cursor checks; owner/moderator close/reopen/rename with attributed immutable system events; closed-topic corrections and accepted-send retries; forced close/send lock race; rollback on moderation-event insertion failure; hidden-opening retry protection, revocation, restart and reboot persistence."
+validation_logs = ["/tmp/commons-forum-checks-vm.log"]
+limitations = ["CLI/API workflows only; desktop remains slice 008", "Legacy CreateTopic remains metadata-only; OpenTopic provides atomic opening creation", "Closed topics block all new human/bot sends, including moderators; authorized edits/hides remain available", "Title/state changes require space owner/moderator; authors retain existing rights over their own messages", "ID-ordered live topic pages, not activity-ranked snapshots; no arbitrary message-position seek", "No whole-topic deletion/hiding or moderation audit API", "Schema-6 downgrade requires a matching backup"]
 depends_on = ["004-delivery"]
 branch = "feat/forum-workflows"
 spec = ".arf/SPEC.md"
