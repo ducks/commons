@@ -22,7 +22,7 @@ pub(crate) fn identity(error: zbus::fdo::Error) -> AccessError {
         _ => AccessError::Unavailable("identity unavailable".into()),
     }
 }
-fn title(value: &str) -> Result<&str> {
+pub(crate) fn title(value: &str) -> Result<&str> {
     let value = value.trim();
     if value.is_empty() || value.len() > 200 || value.chars().any(char::is_control) {
         return Err(invalid(

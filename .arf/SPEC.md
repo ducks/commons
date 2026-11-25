@@ -1,9 +1,10 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-11-24.
+Status: implementation plan, updated 2026-11-25.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
-implemented. Forum workflows, profiles/settings and desktop UI remain planned.
+implemented, along with CLI/API forum workflows. Profiles/settings and desktop
+UI remain planned.
 
 ## 1. Product and first milestone
 
@@ -112,9 +113,8 @@ Slice 002 adds channel/space/topic metadata, owner/moderator/member access,
 topic permission inheritance and authenticated cursor pagination. See
 applications/collaboration/ACCESS.md for the implemented version-one wire
 contract, configurable page cap and cursor expiry. Schema 3 adds messages.
-Ownership transfer and scope deletion remain deferred. Topic creation currently
-creates metadata only; an atomic opening message belongs to the later message
-and forum workflow slices.
+Ownership transfer and scope deletion remain deferred. The legacy CreateTopic call creates metadata only; the forum workflow uses
+OpenTopic to create metadata and its opening message atomically.
 
 Slice 003 adds typed user/bot/system messages, stable positions, caller-scoped
 retry keys, revision-aware edits, tombstones and authorized revision history.
@@ -224,6 +224,16 @@ cover send, fetch, edit, tombstone, history and read position. Type rules decide
 which operations are legal: human authors can edit their own eligible messages;
 bot principals may edit their own content; generated system events are immutable.
 Moderators may hide content with an attributable moderation event.
+
+Slice 006 adds atomic OpenTopic with principal-scoped retry keys, current topic
+state, space-scoped paginated lists, and revision-checked close/reopen/rename.
+Topic metadata revision is independent of message revision and position. Space
+owners/moderators manage topic state and titles; authors retain the shared
+edit/hide rights for their own messages. Closure blocks all new human/bot sends
+through the shared send path, while allowing retries of already accepted sends.
+State/title changes create attributed system messages in the same transaction.
+Existing metadata-only topics are preserved. See applications/collaboration/FORUM.md
+for the exact CLI/API and compatibility boundary.
 
 ## 6. Conversation and persistence contracts
 

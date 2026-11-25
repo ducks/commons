@@ -37,6 +37,16 @@ pub struct BotContent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SystemEvent {
+    TopicStateChanged {
+        topic_id: String,
+        actor_id: String,
+        closed: bool,
+    },
+    TopicRenamed {
+        topic_id: String,
+        actor_id: String,
+        title: String,
+    },
     MessageHidden {
         message_id: String,
         actor_id: String,

@@ -4,7 +4,7 @@ let
     sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I=";
   }) {};
 in pkgs.testers.runNixOSTest {
-  name = "commons-chat";
+  name = "commons-forum";
   nodes.machine = { ... }: {
     imports = [ ./modules/collaboration.nix ];
     services.commons.collaboration.enable = true;
@@ -28,6 +28,7 @@ in pkgs.testers.runNixOSTest {
     environment.systemPackages = [ pkgs.dbus (pkgs.python3.withPackages (ps: [ ps.dbus-python ])) ];
     environment.etc."conversation-probe.py".source = ../tests/conversation-probe.py;
     environment.etc."chat-probe.py".source = ../tests/chat-probe.py;
+    environment.etc."commons-005.sql".source = ../applications/collaboration/migrations/005-chat.sql;
     environment.etc."commons-004.sql".source = ../applications/collaboration/migrations/004-delivery.sql;
     environment.etc."commons-003.sql".source = ../applications/collaboration/migrations/003-messages.sql;
     environment.etc."commons-002.sql".source = ../applications/collaboration/migrations/002-conversations.sql;
@@ -94,10 +95,22 @@ in pkgs.testers.runNixOSTest {
     assert sql("SELECT version FROM commons_schema") == "4"
     assert sql("SELECT count(*) FROM information_schema.tables WHERE table_name='message_mentions'") == "0"
     sql("DROP INDEX messages_unread")
+    machine.succeed(run_as("commons-collaboration", "psql -d commons-collaboration -v ON_ERROR_STOP=1 -f /etc/commons-005.sql"))
+    sql("UPDATE commons_schema SET version=5; ALTER TABLE conversations ADD COLUMN topic_revision BOOLEAN")
+    sql("INSERT INTO access_scopes VALUES('00000000-0000-0000-0000-000000000010','space','Legacy space'); INSERT INTO conversations(id,kind,scope_id,scope_kind,title,next_position) VALUES('00000000-0000-0000-0000-000000000011','topic','00000000-0000-0000-0000-000000000010','space','Legacy topic',2)")
+    sql("INSERT INTO messages(id,conversation_id,author_id,position,kind,payload_version,payload) VALUES('00000000-0000-0000-0000-000000000012','00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000001',1,'user',1,jsonb_build_object('text','retained opening')); INSERT INTO message_revisions SELECT id,revision,payload,hidden,updated_at_ms FROM messages")
+    machine.succeed("systemctl reset-failed")
+    machine.fail("systemctl start commons-collaboration")
+    machine.succeed("systemctl stop commons-collaboration")
+    assert sql("SELECT version FROM commons_schema") == "5"
+    assert sql("SELECT count(*) FROM information_schema.columns WHERE table_name='conversations' AND column_name='closed'") == "0"
+    sql("ALTER TABLE conversations DROP COLUMN topic_revision")
     machine.succeed("systemctl reset-failed")
     machine.succeed("commonsctl ready")
     machine.wait_for_unit("commons-collaboration.service")
-    assert sql("SELECT version FROM commons_schema") == "5"
+    assert sql("SELECT version FROM commons_schema") == "6"
+    assert sql("SELECT closed,topic_revision,next_position FROM conversations WHERE id='00000000-0000-0000-0000-000000000011'") == "f|1|2"
+    assert sql("SELECT payload->>'text' FROM messages WHERE id='00000000-0000-0000-0000-000000000012'") == "retained opening"
     assert sql("SELECT account FROM principals WHERE linux_uid=1199") == "retired"
     denied(run_as("alice", "commonsctl whoami"))
     denied(run_as("outsider", "commonsctl whoami"))
@@ -164,7 +177,7 @@ in pkgs.testers.runNixOSTest {
     machine.succeed("systemctl reset-failed")
     machine.fail("systemctl start commons-collaboration")
     machine.succeed("systemctl stop commons-collaboration")
-    sql("UPDATE commons_schema SET version=5")
+    sql("UPDATE commons_schema SET version=6")
     machine.succeed("systemctl reset-failed")
     machine.succeed("systemctl start commons-collaboration")
     assert json.loads(machine.succeed(run_as("bob", "commonsctl whoami"))) == bob
@@ -173,6 +186,7 @@ in pkgs.testers.runNixOSTest {
     ${builtins.readFile ../tests/messages.py}
     ${builtins.readFile ../tests/delivery.py}
     ${builtins.readFile ../tests/chat.py}
+    ${builtins.readFile ../tests/forum.py}
 
     machine.shutdown()
     machine.start()
@@ -190,5 +204,8 @@ in pkgs.testers.runNixOSTest {
     assert summary("bob", cid) == chat_summary_persisted
     assert call("bob", "mentions", chat_persisted["base"]["id"]) == [bob["principal_id"]]
     assert activity("alice", cid)["items"] == []
+    assert call("bob", "topic", ftid) == forum_persisted_bob
+    assert open_forum("bob", fsid, "First forum topic", "Opening body", forum_key)["opening"]["base"]["hidden"]
+    rejected("bob", "TopicClosed", "send", ftid, "still closed after reboot", "--request-key", key())
   '';
 }

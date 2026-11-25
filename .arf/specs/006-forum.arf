@@ -5,7 +5,7 @@ backup = "Disable new forum mutation paths while preserving shared messages and 
 
 [context]
 id = "006-forum"
-status = "pending"
+status = "in_progress"
 depends_on = ["004-delivery"]
 branch = "feat/forum-workflows"
 spec = ".arf/SPEC.md"
