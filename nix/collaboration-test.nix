@@ -4,7 +4,7 @@ let
     sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I=";
   }) {};
 in pkgs.testers.runNixOSTest {
-  name = "commons-forum";
+  name = "commons-settings";
   nodes.machine = { ... }: {
     imports = [ ./modules/collaboration.nix ];
     services.commons.collaboration.enable = true;
@@ -27,7 +27,9 @@ in pkgs.testers.runNixOSTest {
     };
     environment.systemPackages = [ pkgs.dbus (pkgs.python3.withPackages (ps: [ ps.dbus-python ])) ];
     environment.etc."conversation-probe.py".source = ../tests/conversation-probe.py;
+    environment.etc."settings-probe.py".source = ../tests/settings-probe.py;
     environment.etc."chat-probe.py".source = ../tests/chat-probe.py;
+    environment.etc."commons-006.sql".source = ../applications/collaboration/migrations/006-forum.sql;
     environment.etc."commons-005.sql".source = ../applications/collaboration/migrations/005-chat.sql;
     environment.etc."commons-004.sql".source = ../applications/collaboration/migrations/004-delivery.sql;
     environment.etc."commons-003.sql".source = ../applications/collaboration/migrations/003-messages.sql;
@@ -105,10 +107,19 @@ in pkgs.testers.runNixOSTest {
     assert sql("SELECT version FROM commons_schema") == "5"
     assert sql("SELECT count(*) FROM information_schema.columns WHERE table_name='conversations' AND column_name='closed'") == "0"
     sql("ALTER TABLE conversations DROP COLUMN topic_revision")
+    machine.succeed(run_as("commons-collaboration", "psql -d commons-collaboration -v ON_ERROR_STOP=1 -f /etc/commons-006.sql"))
+    sql("UPDATE commons_schema SET version=6; ALTER TABLE delivery_events ADD CONSTRAINT personal_event_shape CHECK(TRUE)")
+    machine.succeed("systemctl reset-failed")
+    machine.fail("systemctl start commons-collaboration")
+    machine.succeed("systemctl stop commons-collaboration")
+    assert sql("SELECT version FROM commons_schema") == "6"
+    assert sql("SELECT count(*) FROM information_schema.tables WHERE table_name='user_settings'") == "0"
+    assert sql("SELECT is_nullable FROM information_schema.columns WHERE table_name='delivery_events' AND column_name='scope_id'") == "NO"
+    sql("ALTER TABLE delivery_events DROP CONSTRAINT personal_event_shape")
     machine.succeed("systemctl reset-failed")
     machine.succeed("commonsctl ready")
     machine.wait_for_unit("commons-collaboration.service")
-    assert sql("SELECT version FROM commons_schema") == "6"
+    assert sql("SELECT version FROM commons_schema") == "7"
     assert sql("SELECT closed,topic_revision,next_position FROM conversations WHERE id='00000000-0000-0000-0000-000000000011'") == "f|1|2"
     assert sql("SELECT payload->>'text' FROM messages WHERE id='00000000-0000-0000-0000-000000000012'") == "retained opening"
     assert sql("SELECT account FROM principals WHERE linux_uid=1199") == "retired"
@@ -177,7 +188,7 @@ in pkgs.testers.runNixOSTest {
     machine.succeed("systemctl reset-failed")
     machine.fail("systemctl start commons-collaboration")
     machine.succeed("systemctl stop commons-collaboration")
-    sql("UPDATE commons_schema SET version=6")
+    sql("UPDATE commons_schema SET version=7")
     machine.succeed("systemctl reset-failed")
     machine.succeed("systemctl start commons-collaboration")
     assert json.loads(machine.succeed(run_as("bob", "commonsctl whoami"))) == bob
@@ -187,6 +198,7 @@ in pkgs.testers.runNixOSTest {
     ${builtins.readFile ../tests/delivery.py}
     ${builtins.readFile ../tests/chat.py}
     ${builtins.readFile ../tests/forum.py}
+    ${builtins.readFile ../tests/settings.py}
 
     machine.shutdown()
     machine.start()
@@ -204,6 +216,9 @@ in pkgs.testers.runNixOSTest {
     assert summary("bob", cid) == chat_summary_persisted
     assert call("bob", "mentions", chat_persisted["base"]["id"]) == [bob["principal_id"]]
     assert activity("alice", cid)["items"] == []
+    assert call("bob", "settings") == settings_persisted
+    assert call("bob", "conversation-preferences", settings_cid) == settings_mute_persisted
+    assert call("bob", "should-notify", settings_mention["base"]["id"])["reason"] == "muted"
     assert call("bob", "topic", ftid) == forum_persisted_bob
     assert open_forum("bob", fsid, "First forum topic", "Opening body", forum_key)["opening"]["base"]["hidden"]
     rejected("bob", "TopicClosed", "send", ftid, "still closed after reboot", "--request-key", key())

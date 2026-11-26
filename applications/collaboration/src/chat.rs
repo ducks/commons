@@ -82,9 +82,8 @@ impl Service {
             let row=tx.query_one("SELECT next_position-1,COALESCE((SELECT position FROM read_positions WHERE principal_id=$2 AND conversation_id=$1),0) FROM conversations WHERE id=$1", &[&channel,&principal]).await.map_err(database)?;
             let head: i64 = row.get(0);
             let read: i64 = row.get(1);
-            let counts=tx.query_one("SELECT (SELECT count(*) FROM (SELECT 1 FROM messages WHERE conversation_id=$1 AND position>$3 AND NOT hidden AND kind IN ('user','bot') AND author_id<>$2 LIMIT $4) unread), (SELECT count(*) FROM (SELECT 1 FROM messages m JOIN message_mentions n ON n.message_id=m.id WHERE m.conversation_id=$1 AND m.position>$3 AND NOT m.hidden AND m.kind IN ('user','bot') AND m.author_id<>$2 AND n.principal_id=$2 LIMIT $4) mentioned)", &[&channel,&principal,&read,&(cap+1)]).await.map_err(database)?;
-            let unread: i64 = counts.get(0);
-            let mentions: i64 = counts.get(1);
+            let (unread, mentions) =
+                messages::unread_counts(&tx, principal, channel, read, cap).await?;
             items.push(ChatSummary {
                 channel: Conversation {
                     id: channel.into(),

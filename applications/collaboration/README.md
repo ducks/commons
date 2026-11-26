@@ -3,7 +3,8 @@
 This slice provides local human identity, service readiness and administrative
 binding. Conversations and scoped membership are described in [ACCESS.md](ACCESS.md).
 Shared messages are described in [MESSAGES.md](MESSAGES.md).
-Profiles and desktop UI remain pending.
+Profiles and preferences are described in [SETTINGS.md](SETTINGS.md).
+Desktop UI remains pending.
 
 Import `nix/modules/collaboration.nix` and enable:
 
@@ -37,7 +38,7 @@ commonsctl ready
 GetCurrentUser has no caller-supplied identity argument. The service asks the
 system bus for the sender's authenticated UID and checks the current NSS
 account, current group membership and enabled database binding for each call.
-Readiness returns supported schema version 6, after a database query; it is
+Readiness returns supported schema version 7, after a database query; it is
 available to root or a currently bound eligible user.
 
 ## Disable and rebind
@@ -78,10 +79,10 @@ The service exclusively owns database `commons-collaboration`. Peer authenticati
 allows its matching service account; other local database roles are rejected for
 this database. The module does not enable PostgreSQL TCP listening.
 
-Startup creates schema version 6 or migrates versions 1-5 to 6 transactionally under
+Startup creates schema version 7 or migrates versions 1-6 to 7 transactionally under
 a database advisory lock. A partial migration rolls back. Unknown versions,
 including zero, fail startup rather than altering the database. Repeated startup
-at version 6 does not recreate or replace identities.
+at version 7 does not recreate or replace identities.
 
 Database connection loss exits the process so systemd can restart it; requests
 during recovery fail explicitly. PostgreSQL remains authoritative. Do not

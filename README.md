@@ -63,7 +63,8 @@ See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
 [.arf/README.md](.arf/README.md) for the in-repository ARF workflow.
 Documents, collaboration identities, and conversation metadata/access rules
 and shared message operations are implemented, along with CLI/API chat and forum
-workflows. Profiles/settings and the desktop client remain planned.
+workflows and persistent profiles/settings with notification policy. The desktop
+client remains planned.
 
 ## Collaboration identity service
 
@@ -90,3 +91,6 @@ explicit mentions, unread summaries and expiring presence/typing leases.
 
 [The forum guide](applications/collaboration/FORUM.md) covers atomic topic
 creation, shared replies and revision-checked close/reopen/rename operations.
+
+[Profiles and settings](applications/collaboration/SETTINGS.md) documents private
+preferences, scoped public profiles, notification decisions and timezone formatting.

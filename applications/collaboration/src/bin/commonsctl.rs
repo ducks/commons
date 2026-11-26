@@ -3,6 +3,7 @@ use commons_collaboration_api::{
     CollaborationProxy, ConversationQuery, EditMessage, ForumTopicQuery, MessageQuery, OpenTopic,
     SendBotMessage, SendChatMessage, SendMessage,
 };
+use commons_collaboration_api::{PreferencesUpdate, ProfileUpdate};
 
 #[derive(Parser)]
 struct Args {
@@ -11,6 +12,40 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    Settings,
+    SettingsOptions,
+    Profile {
+        principal_id: String,
+    },
+    SetProfile {
+        expected_revision: u64,
+        display_name: String,
+        avatar: String,
+    },
+    SetPreferences {
+        expected_revision: u64,
+        timezone: String,
+        theme: String,
+        notification_level: String,
+    },
+    ConversationPreferences {
+        conversation_id: String,
+    },
+    SetMuted {
+        conversation_id: String,
+        expected_revision: u64,
+        #[arg(action=clap::ArgAction::Set)]
+        muted: bool,
+    },
+    Notifications {
+        conversation_id: String,
+    },
+    ShouldNotify {
+        message_id: String,
+    },
+    FormatTimestamp {
+        timestamp_ms: u64,
+    },
     OpenTopic {
         space_id: String,
         title: String,
@@ -194,6 +229,112 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let connection = zbus::Connection::system().await?;
     let proxy = CollaborationProxy::new(&connection).await?;
     let user = match args.command {
+        Command::Settings => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_own_settings().await?)?
+            );
+            None
+        }
+        Command::SettingsOptions => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_settings_options().await?)?
+            );
+            None
+        }
+        Command::Profile { principal_id } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_profile(&principal_id).await?)?
+            );
+            None
+        }
+        Command::SetProfile {
+            expected_revision,
+            display_name,
+            avatar,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .update_own_profile(ProfileUpdate {
+                            expected_revision,
+                            display_name,
+                            avatar
+                        })
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::SetPreferences {
+            expected_revision,
+            timezone,
+            theme,
+            notification_level,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .update_own_preferences(PreferencesUpdate {
+                            expected_revision,
+                            timezone,
+                            theme,
+                            notification_level
+                        })
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::ConversationPreferences { conversation_id } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy.get_conversation_preferences(&conversation_id).await?
+                )?
+            );
+            None
+        }
+        Command::SetMuted {
+            conversation_id,
+            expected_revision,
+            muted,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .set_conversation_muted(&conversation_id, expected_revision, muted)
+                        .await?
+                )?
+            );
+            None
+        }
+        Command::Notifications { conversation_id } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_notification_summary(&conversation_id).await?)?
+            );
+            None
+        }
+        Command::ShouldNotify { message_id } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.should_notify(&message_id).await?)?
+            );
+            None
+        }
+        Command::FormatTimestamp { timestamp_ms } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.format_timestamp(timestamp_ms).await?)?
+            );
+            None
+        }
         Command::OpenTopic {
             space_id,
             title,

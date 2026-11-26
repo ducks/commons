@@ -3,8 +3,8 @@
 Status: implementation plan, updated 2026-11-25.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
-implemented, along with CLI/API forum workflows. Profiles/settings and desktop
-UI remain planned.
+implemented, along with CLI/API forum workflows and profiles/settings. Desktop
+UI remains planned.
 
 ## 1. Product and first milestone
 
@@ -424,3 +424,18 @@ by this specification.
   deployment constraints justify a different store, revise this plan explicitly.
 - Full attachments, public access, advanced moderation and search remain future
   work; do not expand an implementation slice silently to include them.
+
+### Slice 007 implementation notes
+
+Profiles and private settings are implemented through the local D-Bus API and CLI.
+Profile and global preferences share a revision; per-conversation mute has a
+separate revision. The service exposes bounded attention summaries and current
+per-message notification decisions, independent of read state and delivery.
+Timezone affects explicit timestamp formatting. Theme is stored for slice 008;
+no graphical notification presentation or themed desktop is implemented yet.
+Public profiles require a shared scope or accessible authored message and never
+expose Linux account names, UIDs or private preferences. Personal settings changes
+emit a self-only durable invalidation with empty resource IDs. Public profile
+refresh for other users is on demand. Explicit mentions currently originate from
+chat composition; forum replies are not implicit mentions. See
+[SETTINGS.md](../applications/collaboration/SETTINGS.md) for the operational contract.
