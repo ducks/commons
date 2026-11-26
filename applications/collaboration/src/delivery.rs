@@ -90,7 +90,7 @@ impl Service {
         let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         let after = decode(&self.delivery_key, principal, token)?;
-        let rows = tx.query("SELECT sequence,kind,scope_id,conversation_id,message_id FROM delivery_events WHERE principal_id=$1 AND sequence>$2 ORDER BY sequence LIMIT $3", &[&principal,&after,&i64::from(limit)]).await.map_err(database)?;
+        let rows = tx.query("SELECT sequence,kind,COALESCE(scope_id,''),conversation_id,message_id FROM delivery_events WHERE principal_id=$1 AND sequence>$2 ORDER BY sequence LIMIT $3", &[&principal,&after,&i64::from(limit)]).await.map_err(database)?;
         let scopes: Vec<String> = rows.iter().map(|row| row.get(2)).collect();
         // Lock before checking membership, with a new statement after any wait.
         tx.query(
@@ -129,6 +129,8 @@ impl Service {
             .iter()
             .filter(|row| {
                 row.get::<_, &str>(1) == "access_lost"
+                    || (row.get::<_, &str>(1) == "settings_changed"
+                        && row.get::<_, &str>(2).is_empty())
                     || allowed.iter().any(|scope| scope == row.get::<_, &str>(2))
             })
             .map(|row| Change {

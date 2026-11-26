@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
+mod settings;
+pub use settings::*;
 mod forum;
 pub use forum::*;
 mod chat;
@@ -77,6 +79,30 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn get_own_settings(&self) -> Result<UserSettings, AccessError>;
+    fn update_own_profile(&self, request: ProfileUpdate) -> Result<UserSettings, AccessError>;
+    fn update_own_preferences(
+        &self,
+        request: PreferencesUpdate,
+    ) -> Result<UserSettings, AccessError>;
+    fn get_profile(&self, principal_id: &str) -> Result<Profile, AccessError>;
+    fn get_settings_options(&self) -> Result<SettingsOptions, AccessError>;
+    fn get_conversation_preferences(
+        &self,
+        conversation_id: &str,
+    ) -> Result<ConversationPreferences, AccessError>;
+    fn set_conversation_muted(
+        &self,
+        conversation_id: &str,
+        expected_revision: u64,
+        muted: bool,
+    ) -> Result<ConversationPreferences, AccessError>;
+    fn get_notification_summary(
+        &self,
+        conversation_id: &str,
+    ) -> Result<NotificationSummary, AccessError>;
+    fn should_notify(&self, message_id: &str) -> Result<NotificationDecision, AccessError>;
+    fn format_timestamp(&self, timestamp_ms: u64) -> Result<LocalTimestamp, AccessError>;
     fn open_topic(&self, request: OpenTopic) -> Result<OpenedTopic, AccessError>;
     fn get_topic(&self, id: &str) -> Result<ForumTopic, AccessError>;
     fn list_topics(&self, query: ForumTopicQuery) -> Result<ForumTopicPage, AccessError>;

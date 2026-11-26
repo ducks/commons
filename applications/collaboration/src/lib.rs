@@ -5,9 +5,14 @@ mod cursor;
 mod delivery;
 mod forum;
 mod messages;
+mod settings;
 use commons_collaboration_api::{
     AccessError, ActivityPage, ChangePage, ChatSummaryPage, Conversation, ConversationPage,
     ConversationQuery, CurrentUser, ReadPosition, Scope, ScopePage, SendChatMessage,
+};
+use commons_collaboration_api::{
+    ConversationPreferences, LocalTimestamp, NotificationDecision, NotificationSummary,
+    PreferencesUpdate, Profile, ProfileUpdate, SettingsOptions, UserSettings,
 };
 use commons_collaboration_api::{
     EditMessage, ForumTopic, ForumTopicPage, ForumTopicQuery, MessageEnvelope, MessagePage,
@@ -19,7 +24,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 6;
+pub const SCHEMA_VERSION: i32 = 7;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -125,6 +130,10 @@ impl Service {
         }
         if previous <= 5 {
             tx.batch_execute(include_str!("../migrations/006-forum.sql"))
+                .await?;
+        }
+        if previous <= 6 {
+            tx.batch_execute(include_str!("../migrations/007-settings.sql"))
                 .await?;
         }
         tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
@@ -314,6 +323,120 @@ impl Service {
 
 #[zbus::interface(name = "org.commons.Collaboration1")]
 impl Service {
+    async fn get_own_settings(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<UserSettings, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.own_settings(uid, None).await
+    }
+    async fn update_own_profile(
+        &self,
+        request: ProfileUpdate,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<UserSettings, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.own_settings(uid, Some(settings::Update::Profile(request)))
+            .await
+    }
+    async fn update_own_preferences(
+        &self,
+        request: PreferencesUpdate,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<UserSettings, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.own_settings(uid, Some(settings::Update::Preferences(request)))
+            .await
+    }
+    async fn get_profile(
+        &self,
+        principal_id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Profile, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.public_profile(uid, principal_id).await
+    }
+    async fn get_settings_options(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<SettingsOptions, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.settings_options(uid).await
+    }
+    async fn get_conversation_preferences(
+        &self,
+        conversation_id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ConversationPreferences, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.conversation_preferences(uid, conversation_id, None)
+            .await
+    }
+    async fn set_conversation_muted(
+        &self,
+        conversation_id: &str,
+        expected_revision: u64,
+        muted: bool,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<ConversationPreferences, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.conversation_preferences(uid, conversation_id, Some((expected_revision, muted)))
+            .await
+    }
+    async fn get_notification_summary(
+        &self,
+        conversation_id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<NotificationSummary, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.notification_summary(uid, conversation_id).await
+    }
+    async fn should_notify(
+        &self,
+        message_id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<NotificationDecision, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.notification_decision(uid, message_id).await
+    }
+    async fn format_timestamp(
+        &self,
+        timestamp_ms: u64,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<LocalTimestamp, AccessError> {
+        let uid = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.local_timestamp(uid, timestamp_ms).await
+    }
     async fn open_topic(
         &self,
         request: OpenTopic,

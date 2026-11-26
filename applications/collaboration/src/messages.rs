@@ -394,3 +394,14 @@ impl Service {
         Ok(MessagePage { items, next_cursor })
     }
 }
+
+pub(crate) async fn unread_counts(
+    tx: &Transaction<'_>,
+    principal: &str,
+    channel: &str,
+    read: i64,
+    cap: i64,
+) -> Result<(i64, i64)> {
+    let counts=tx.query_one("SELECT (SELECT count(*) FROM (SELECT 1 FROM messages WHERE conversation_id=$1 AND position>$3 AND NOT hidden AND kind IN ('user','bot') AND author_id<>$2 LIMIT $4) unread), (SELECT count(*) FROM (SELECT 1 FROM messages m JOIN message_mentions n ON n.message_id=m.id WHERE m.conversation_id=$1 AND m.position>$3 AND NOT m.hidden AND m.kind IN ('user','bot') AND m.author_id<>$2 AND n.principal_id=$2 LIMIT $4) mentioned)", &[&channel,&principal,&read,&(cap+1)]).await.map_err(database)?;
+    Ok((counts.get(0), counts.get(1)))
+}

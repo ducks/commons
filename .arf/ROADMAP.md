@@ -1,7 +1,7 @@
 # Commons implementation roadmap
 
 The numbered tasks in specs/ are the machine-readable work items. The product
-contract is [SPEC.md](SPEC.md). Slices 000 through 006 are complete.
+contract is [SPEC.md](SPEC.md). Slices 000 through 007 are complete.
 
 | ID | Slice | Dependencies | Result |
 |---|---|---|---|
@@ -12,7 +12,7 @@ contract is [SPEC.md](SPEC.md). Slices 000 through 006 are complete.
 | 004 | Durable delivery and read state | 003 | Complete: durable catch-up, access-loss markers and monotonic read positions |
 | 005 | Chat behavior | 004 | Complete: channel composition, mentions, capped unread summaries and bounded activity |
 | 006 | Forum behavior | 004 | Complete: atomic topic opening, shared replies and revision-checked moderation |
-| 007 | Profiles and settings | 005, 006 | Useful, persistent and authorized preferences |
+| 007 | Profiles and settings | 005, 006 | Complete: revision-checked profiles, private preferences and notification policy |
 | 008 | Desktop client | 005, 006, 007 | Tauri/Svelte chat, forum and settings views |
 | 009 | Alpha qualification | 008 | Two-user demo, native tests, recovery and packaged runbook |
 
@@ -21,8 +21,8 @@ There must be no stacked feature branches. Each slice lists a suggested branch,
 acceptance criteria, checks and a fallback. A fallback is a recovery option,
 not permission to discard data or weaken access controls.
 
-000 through 006 are evidence from the existing repository, not work to redo.
-007 (profiles and settings) is the next implementation task.
+000 through 007 are evidence from the existing repository, not work to redo.
+008 (desktop client) is the next implementation task.
 
 For every completed slice:
 - Put validation evidence and implementation/merge commits in its ARF context.

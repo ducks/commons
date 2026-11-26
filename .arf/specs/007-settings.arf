@@ -5,7 +5,11 @@ backup = "Retain saved preferences; revert presentation changes without changing
 
 [context]
 id = "007-settings"
-status = "pending"
+status = "complete"
+implementation_commit = "03a399dde2876020e36a2d271caa14c1e025b53d"
+evidence = "Workspace tests, Documents regression, formatting, Clippy and Nix parsing passed. Full real NixOS/PostgreSQL/system-D-Bus suite passed in 117.93s, including all previous slices, schema-6 upgrade and partial rollback, own-profile isolation and immutable identity fields through raw malformed calls, public profile privacy and forced revocation lock race, concurrent profile/preference revision conflict, private settings delivery without scope membership, timezone/DST formatting, all/mentions/none with mute and bounded counts, unchanged content delivery/read progress, access loss/regrant, event-write transaction rollback, service restart and full reboot persistence. Earlier runs exposed Python D-Bus probe assumptions; disabling introspection verified actual service signature rejection."
+validation_logs = ["/tmp/commons-settings-checks-vm.log", "/tmp/commons-settings-vm-verified.log"]
+limitations = ["CLI/API only; desktop rendering and theme application remain slice 008", "ShouldNotify is a current-policy decision, not notification delivery or an inbox; clients must deduplicate by message ID", "Explicit mentions currently originate from chat composition, not forum replies", "Public profile changes refresh on demand; private settings invalidation is self-only", "Named timezones and aliases follow the installed PostgreSQL timezone database", "Built-in avatars only; no uploads or external URLs", "Schema-7 downgrade requires a matching backup"]
 depends_on = ["005-chat","006-forum"]
 branch = "feat/user-settings"
 spec = ".arf/SPEC.md"
