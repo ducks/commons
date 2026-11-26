@@ -1,6 +1,6 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-11-25.
+Status: implementation plan, updated 2026-11-26.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
 implemented, along with CLI/API forum workflows and profiles/settings. Desktop
