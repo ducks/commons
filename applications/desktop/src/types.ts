@@ -1,0 +1,14 @@
+export type Profile = { principal_id: string; kind: string; display_name: string; avatar: string };
+export type Settings = { profile: Profile; revision: number; timezone: string; theme: string; notification_level: string };
+export type Conversation = { id: string; scope_id: string; title: string; kind: string; role: string };
+export type Space = { id: string; title: string; kind: string; role: string };
+export type Topic = { conversation: Conversation; revision: number; closed: boolean; last_position: number };
+export type Chat = { channel: Conversation; unread_count: number; unread_capped: boolean; last_position: number };
+export type Envelope = { base: { id: string; conversation_id: string; author_id: string; position: number; revision: number; hidden: boolean; reply_to: string; created_at_ms: number }; kind: string; payload_version: number; payload_json: string };
+export type Page<T> = { items: T[]; next_cursor: string };
+export type Change = { kind: string; scope_id: string; conversation_id: string; message_id: string };
+export type Changes = { items: Change[]; cursor: string; has_more: boolean };
+export type Mute = { conversation_id: string; revision: number; muted: boolean };
+export type Attention = { attention_count: number; attention_capped: boolean };
+export type Activity = { principal_id: string; kind: string; typing: boolean };
+export type Failure = { code: string; message: string };

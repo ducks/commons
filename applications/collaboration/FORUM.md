@@ -131,4 +131,4 @@ migration rollback, two-user and bot replies through shared APIs, atomic opening
 failure, concurrent retry deduplication and competing metadata edits, private
 list/cursor checks, role enforcement, attributed close/reopen/rename/hide events,
 rollback if system-event insertion fails, a forced close/send lock race, hidden
-opening retries, access loss, restart and reboot. The desktop UI remains planned.
+opening retries, access loss, restart and reboot. The native client is described in [the desktop guide](../desktop/README.md).

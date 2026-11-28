@@ -1,0 +1,22 @@
+[package]
+name = "commons-desktop"
+version = "20261126.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+commons-collaboration-api = { path = "../../../crates/collaboration-api" }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync", "time"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

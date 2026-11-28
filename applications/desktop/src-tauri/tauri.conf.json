@@ -1,0 +1,8 @@
+{
+  "$schema":"https://schema.tauri.app/config/2",
+  "productName":"Commons", "version":"20261126.0.0", "identifier":"org.commons.Desktop",
+  "build":{"frontendDist":"../dist"},
+  "app":{"windows":[{"label":"main","title":"Commons","width":1100,"height":760,"minWidth":380,"minHeight":500}],
+    "security":{"csp":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"}},
+  "bundle":{"active":false}
+}
