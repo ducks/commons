@@ -3,7 +3,7 @@ lint:
 	git diff --check
 	git diff --cached --check
 	@for file in shell.nix nix/*.nix nix/modules/*.nix; do [ ! -f "$$file" ] || nix-instantiate --parse "$$file" >/dev/null || exit; done
-	@if [ -f Cargo.toml ]; then cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings; fi
+	@if [ -f Cargo.toml ]; then cargo fmt --all -- --check && cargo fmt --manifest-path applications/desktop/src-tauri/Cargo.toml -- --check && cargo clippy --workspace --all-targets -- -D warnings; fi
 test:
 	cargo build --workspace
 	cargo test --workspace
@@ -20,3 +20,11 @@ vm-test:
 .PHONY: collaboration-vm-test
 collaboration-vm-test:
 	nix-build nix/collaboration-test.nix -o result-collaboration-test
+
+.PHONY: desktop-check desktop-vm-test desktop-build
+desktop-check:
+	nix-shell nix/desktop-shell.nix --run 'cd applications/desktop && npm ci && npm run check && npm test && npm run build && cd src-tauri && cargo fmt --check && cargo test && cargo clippy --all-targets -- -D warnings'
+desktop-build:
+	nix-build -E 'let pkgs = import (builtins.fetchTarball { url = "https://github.com/NixOS/nixpkgs/archive/da6dc0e7b26060f2f71ce3ef7088fb56ee44fa36.tar.gz"; sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I="; }) {}; in import ./nix/desktop-package.nix { inherit pkgs; }' -o result-desktop
+desktop-vm-test:
+	nix-build nix/desktop-test.nix -o result-desktop-test

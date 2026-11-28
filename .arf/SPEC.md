@@ -1,10 +1,10 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-11-26.
+Status: implementation plan, updated 2026-11-28.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
-implemented, along with CLI/API forum workflows and profiles/settings. Desktop
-UI remains planned.
+implemented, along with CLI/API forum workflows, profiles/settings and a native
+Tauri/Svelte desktop. Alpha qualification remains pending.
 
 ## 1. Product and first milestone
 
@@ -431,11 +431,38 @@ Profiles and private settings are implemented through the local D-Bus API and CL
 Profile and global preferences share a revision; per-conversation mute has a
 separate revision. The service exposes bounded attention summaries and current
 per-message notification decisions, independent of read state and delivery.
-Timezone affects explicit timestamp formatting. Theme is stored for slice 008;
-no graphical notification presentation or themed desktop is implemented yet.
+Timezone affects explicit timestamp formatting. Slice 007 stored theme and
+notification policy; slice 008 now applies them in the desktop client.
 Public profiles require a shared scope or accessible authored message and never
 expose Linux account names, UIDs or private preferences. Personal settings changes
 emit a self-only durable invalidation with empty resource IDs. Public profile
 refresh for other users is on demand. Explicit mentions currently originate from
 chat composition; forum replies are not implicit mentions. See
 [SETTINGS.md](../applications/collaboration/SETTINGS.md) for the operational contract.
+
+### Slice 008 implementation notes
+
+The packaged Tauri/Svelte client connects directly to the existing system-bus
+service as its Linux user. A strict host operation enum and main-window capability
+exclude arbitrary shell, file, bus-destination and identity operations. There is
+no local HTTP bridge, remote login or webview credential store.
+
+Chat and forum share escaped plain-text message rendering with trusted provenance,
+unknown/tombstone fallbacks, author profiles, timezone-aware dates, revision-checked
+edits/hiding and explicit read advancement. Forum adds topic creation and closure.
+Saved themes, bounded attention badges, generic in-app notices and conversation
+mute affect the UI. Mention choices are drawn from visible message authors and
+validated by the service, not a complete member directory.
+
+Display pages are bounded at 20 items; one-item service requests accommodate the
+smallest configured limits. A non-overlapping 1.5-second poll catches up the durable
+journal, reauthorizes visible resources and refreshes lists. Access loss or service
+failure clears private views and requires explicit reconnect. Expired cursors cause
+a full rebuild. No content is persisted in webview storage. Uncertain human sends
+and topic creation retain their request key in memory for explicit retry.
+
+Desktop-entry packaging and native WebKit automation are exercised in NixOS/QEMU
+with separate Linux users and real D-Bus/PostgreSQL. Frontend fixtures are additional
+rendering/race checks, not substitutes for that native path. See
+[the desktop guide](../applications/desktop/README.md) for commands and limits.
+Backup/restore qualification and the reproducible alpha runbook remain slice 009.

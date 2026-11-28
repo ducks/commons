@@ -40,8 +40,8 @@ Defaults are UTC, system theme, all notifications, and unmuted. Named timezones
 must exist in PostgreSQL's installed timezone database; aliases in that database
 are accepted. FormatTimestamp takes epoch milliseconds and returns local wall
 time (second precision), timezone and UTC offset, including DST. Theme choices
-are system/light/dark; the preference is persisted for the upcoming desktop UI.
-This slice does not implement a themed GUI.
+are system/light/dark. The [desktop client](../desktop/README.md) applies the saved
+preference; the service itself owns persistence and validation, not GUI rendering.
 
 ## Notification policy
 

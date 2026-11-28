@@ -141,5 +141,4 @@ idempotency, revision conflicts, moderator attribution, payload size boundaries,
 reply boundaries, private reads/history, revocation, forced hide/lock races,
 failed schema upgrades and persistence. API unit tests cover unsupported payload
 fallbacks. Durable event delivery and read positions are documented in DELIVERY.md.
-CHAT.md describes channel workflows. FORUM.md describes atomic topic opening and moderation. Graphical rendering
-remains a later slice. The service still uses one serialized database connection.
+CHAT.md describes channel workflows. FORUM.md describes atomic topic opening and moderation. The [native client](../desktop/README.md) provides shared graphical rendering. The service still uses one serialized database connection.

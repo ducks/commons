@@ -120,8 +120,9 @@ Additional services.commons.collaboration options (service flags use kebab case)
 Activity can be disabled independently of durable chat. Authorized activity calls
 then return Unavailable; messages, mentions, summaries and catch-up still work.
 All list responses also honor maxPageSize. Existing message size and event
-retention limits still apply. Rate-based send throttling and full desktop UX
-remain later work; this slice bounds state and response sizes.
+retention limits still apply. Rate-based send throttling remains later work;
+this slice bounds state and response sizes. The native client is documented in
+[the desktop guide](../desktop/README.md).
 
 ```sh
 commonsctl create-channel General
@@ -148,4 +149,4 @@ D-Bus: human/bot chat exchange and reconnect, shared history/tombstones, explici
 mentions and atomic rollback, capped unread summaries and read progress, private
 activity, capacity, typing expiry, killed-client expiry, revocation/disable/group
 changes, a forced revoke/typing lock race, disabling activity, schema rollback,
-restart and reboot persistence. There is no desktop chat UI yet.
+restart and reboot persistence. The native client now consumes these operations.

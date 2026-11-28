@@ -55,7 +55,7 @@ Requires Nix and KVM. No host services or accounts are installed by the test.
 
 ## Product plan
 
-The next focus is users, shared extensible messages, chat, forums and settings.
+The current focus is qualifying the local collaboration alpha.
 Commons is an independent product with no Discourse compatibility requirement.
 
 See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
@@ -63,8 +63,9 @@ See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
 [.arf/README.md](.arf/README.md) for the in-repository ARF workflow.
 Documents, collaboration identities, and conversation metadata/access rules
 and shared message operations are implemented, along with CLI/API chat and forum
-workflows and persistent profiles/settings with notification policy. The desktop
-client remains planned.
+workflows and persistent profiles/settings with notification policy. A native
+Tauri/Svelte desktop provides chat, forum and settings views. Alpha qualification
+remains pending.
 
 ## Collaboration identity service
 
@@ -94,3 +95,12 @@ creation, shared replies and revision-checked close/reopen/rename operations.
 
 [Profiles and settings](applications/collaboration/SETTINGS.md) documents private
 preferences, scoped public profiles, notification decisions and timezone formatting.
+
+## Native desktop
+
+Enable `programs.commons.desktop.enable` from `nix/modules/desktop.nix` alongside
+the collaboration service. Launch Commons from the desktop entry as a bound user.
+See [the desktop guide](applications/desktop/README.md) for installation, behavior,
+security boundaries and limitations. `make desktop-check` checks the host and UI;
+`make desktop-vm-test` exercises two real Linux users in packaged native windows
+and captures screenshots. This remains a local Linux product, not a network login.

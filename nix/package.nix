@@ -4,7 +4,7 @@ pkgs.rustPlatform.buildRustPackage {
   version = "20261123";
   src = pkgs.lib.fileset.toSource {
     root = ../.;
-    fileset = pkgs.lib.fileset.unions [ ../Cargo.toml ../Cargo.lock ../applications ../crates ];
+    fileset = pkgs.lib.fileset.unions [ ../Cargo.toml ../Cargo.lock ../applications/documents ../applications/collaboration ../crates ];
   };
   cargoLock.lockFile = ../Cargo.lock;
   cargoBuildFlags = [ "-p" application ];

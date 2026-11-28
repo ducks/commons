@@ -4,7 +4,7 @@ This slice provides local human identity, service readiness and administrative
 binding. Conversations and scoped membership are described in [ACCESS.md](ACCESS.md).
 Shared messages are described in [MESSAGES.md](MESSAGES.md).
 Profiles and preferences are described in [SETTINGS.md](SETTINGS.md).
-Desktop UI remains pending.
+The native client is described in [the desktop guide](../desktop/README.md).
 
 Import `nix/modules/collaboration.nix` and enable:
 
