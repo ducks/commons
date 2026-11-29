@@ -211,6 +211,7 @@ enum Command {
     },
     Whoami,
     Ready,
+    NodeIdentity,
     BindUser {
         account: String,
     },
@@ -665,6 +666,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
         Command::Whoami => Some(proxy.get_current_user().await?),
+        Command::NodeIdentity => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_node_identity().await?)?
+            );
+            None
+        }
         Command::Ready => {
             println!("{}", proxy.ready().await?);
             None

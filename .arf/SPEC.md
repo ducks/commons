@@ -1,6 +1,6 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-11-28.
+Status: implementation plan, updated 2026-11-29.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
 implemented, along with CLI/API forum workflows, profiles/settings and a native
@@ -12,23 +12,22 @@ Commons is its own Linux-based content and collaboration product. It is not
 a Discourse rewrite or a compatibility layer. Discourse and discourse-rs are
 behavioral references; neither their schema nor their code is a requirement.
 
-First milestone: two actual Linux users can exchange chat messages, create
-and reply to a forum topic, and change their own settings through a desktop
-client. Access rules, restart recovery and reconnect behavior must work.
+The local foundation (000-008) is implemented. The next milestone is one node
+hosting a community, with two people joining from separate machines through
+their desktops. Clients remember multiple nodes with independent sessions.
+Hosting is optional for participants. Initially each node hosts one community.
 
-Chat, forums, users and settings are the priority. Documents remains a working
-example and independent service, not a prerequisite for collaboration.
-
-The alpha is a local, multi-user NixOS system. Separate user sessions can
-run clients against the same services. Remote desktop access may be used to
-exercise those sessions, but a browser login or public network API is not
-part of this milestone. This scope must be visible in release documentation:
-a local alpha is not yet an internet-accessible community platform.
+Chat, forums, users and settings remain the priority. Documents remains an
+independent local service; network document access is not implied by this plan.
+Linux users isolate services and support local administration. Remote members
+must not need Unix accounts on the server. Local sessions remain supported.
 
 ## 2. Boundaries
 
 In scope:
-- Stable application principals bound explicitly to Linux identities.
+- Stable principals with explicit local bindings or authenticated remote sessions.
+- Invite-based membership, HTTPS operations and resumable updates.
+- Multiple saved community connections in the desktop.
 - Extensible messages, conversations, membership and permissions.
 - Chat channels and forum topics sharing message operations and persistence.
 - Durable delivery catch-up, read positions and limited transient presence.
@@ -38,7 +37,7 @@ In scope:
 
 Deferred:
 - Discourse import, compatibility APIs and feature parity.
-- Remote registration, passwords, OAuth, public HTTP APIs and federation.
+- Open registration, password login, OAuth and server-to-server federation.
 - Voice/video, deployments, LMS and a generic service generator.
 - A custom compositor, desktop environment or distribution installer.
 - File uploads, linked document attachments, full-text search and reactions.
@@ -67,7 +66,7 @@ Extract another service only when independent ownership or lifecycle justifies
 the extra authentication, failure handling and consistency work.
 
 Workspace layout: documents, collaboration, collaboration-api and the
-collaboration NixOS module exist; desktop entries below remain proposed:
+collaboration NixOS module and desktop are implemented:
 
 ```text
 applications/
@@ -100,7 +99,8 @@ No generic shell execution or arbitrary D-Bus proxy command in the UI.
 The service runs under a dedicated non-login account, with private state,
 minimal systemd privileges and a local database connection. The NixOS module
 owns installation and credentials/configuration. Administrators provision
-human accounts through normal OS administration. The profile page cannot
+local bindings through normal OS administration. Remote membership follows
+NETWORK.md and does not automatically create Unix accounts. The profile page cannot
 create Unix users, change passwords, run sudo or change group memberships.
 
 Slice 001 provides org.commons.Collaboration1 GetCurrentUser and Ready, plus
@@ -380,7 +380,9 @@ Required adversarial cases:
 - Restart between database commit and notification; expired event cursors.
 - Unsafe Markdown/links, unknown message kinds and stale settings forms.
 
-Alpha demonstration uses two distinct Linux users and a dedicated test bot:
+The existing local regression uses two distinct Linux users and a test bot.
+Network qualification additionally requires a server and two client VMs with
+remote members that have no Unix accounts on the server (see NETWORK.md):
 1. Provision both users, a shared channel and forum space.
 2. Exchange chat messages and show bot/system variants truthfully.
 3. Create a topic and reply using the same shared message machinery.
@@ -412,8 +414,8 @@ by this specification.
 
 ## 11. Risks and decisions to prove
 
-- Linux user bindings fit this local alpha; remote identity remains a separate
-  future design. Do not force public community users to be login accounts.
+- Local and remote authentication must converge on the same authorization
+  checks without making the gateway a universal actor.
 - The shared model must support real chat/forum behavior without a giant bag of
   nullable fields. Prove bot/system rendering and forum metadata separately.
 - D-Bus live delivery is a transport choice to validate with measured traffic,
@@ -466,3 +468,10 @@ with separate Linux users and real D-Bus/PostgreSQL. Frontend fixtures are addit
 rendering/race checks, not substitutes for that native path. See
 [the desktop guide](../applications/desktop/README.md) for commands and limits.
 Backup/restore qualification and the reproducible alpha runbook remain slice 009.
+
+## 12. Networked communities
+
+[NETWORK.md](NETWORK.md) defines the accepted network architecture and staged
+contract. It supersedes the original local-only product scope, not the evidence
+from slices 000-008. Network capabilities remain planned until their individual
+acceptance tests pass. Alpha qualification (009) now follows 010-014.

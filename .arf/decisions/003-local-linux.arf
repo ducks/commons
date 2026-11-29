@@ -4,6 +4,7 @@ how = "Resolve D-Bus callers, explicitly bind stable principals, use Linux group
 backup = "Defer remote access until a separately reviewed authenticated gateway design exists."
 
 [context]
-status = "proposed"
+status = "superseded"
 plan = "commons-collaboration-alpha"
 spec = ".arf/SPEC.md"
+superseded_by = "006-networked-communities"

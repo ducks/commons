@@ -1,0 +1,13 @@
+what = "Join and switch between community nodes"
+why = "People must participate from their own machines while preserving existing access guarantees."
+how = "Follow .arf/NETWORK.md; independently test and merge each slice."
+backup = "Keep local access working; restore a matching database backup for incompatible schema rollback."
+
+[context]
+id = "013-desktop-connections"
+status = "pending"
+depends_on = ["012-network-gateway"]
+branch = "feat/desktop-connections"
+spec = ".arf/NETWORK.md"
+acceptance = ["Add community by HTTPS address and invite then reconnect", "Native secret storage protects sessions outside webview storage", "Private state and cursors are scoped by node/community/principal", "Two simultaneous connections and activity remain isolated", "Identity mismatch, incompatible protocol and invalid TLS fail visibly"]
+validation = ["Native client tests against two nodes", "Switching, restart and credential deletion tests"]

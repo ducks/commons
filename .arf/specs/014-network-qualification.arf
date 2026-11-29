@@ -1,0 +1,13 @@
+what = "Prove separate desktops participate across the network"
+why = "People must participate from their own machines while preserving existing access guarantees."
+how = "Follow .arf/NETWORK.md; independently test and merge each slice."
+backup = "Keep local access working; restore a matching database backup for incompatible schema rollback."
+
+[context]
+id = "014-network-qualification"
+status = "pending"
+depends_on = ["013-desktop-connections"]
+branch = "feat/network-qualification"
+spec = ".arf/NETWORK.md"
+acceptance = ["One server VM and two client VMs exchange chat and forum messages", "Remote members have no Unix accounts on the server", "Revocation, outages, reboot, TLS and uncertain-send retries work", "Reproducible interactive demo documents invitation and connection steps"]
+validation = ["Multi-machine NixOS acceptance test", "Native screenshots and measured fixture resources"]

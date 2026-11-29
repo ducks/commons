@@ -4,6 +4,7 @@ These files are tracked on ordinary Commons feature branches and main.
 There is no separate ARF branch or worktree. Do not run `arf init` here.
 
 - [SPEC.md](SPEC.md): product, architecture, contracts and alpha acceptance.
+- [NETWORK.md](NETWORK.md): node identity, remote participation and connection contract.
 - [ROADMAP.md](ROADMAP.md): ordered implementation slices and dependencies.
 - [specs/](specs/): one TOML ARF task per slice.
 - [decisions/](decisions/): concise architectural decisions in ARF format.

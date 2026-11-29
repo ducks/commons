@@ -1,0 +1,9 @@
+what = "Connect desktops directly to community nodes"
+why = "Sharing a machine proves local integration but does not let people on separate machines participate."
+how = "One community per node initially, stable IDs, remote principals and revocable sessions, HTTPS gateway and saved desktop connections. Preserve local D-Bus and shared authorization."
+backup = "Keep local access usable; do not expose listeners until authentication and authorization tests pass."
+
+[context]
+status = "accepted"
+spec = ".arf/NETWORK.md"
+supersedes = "003-local-linux"

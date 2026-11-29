@@ -1,0 +1,18 @@
+what = "Persist node/community identity and define the network contract"
+why = "People must participate from their own machines while preserving existing access guarantees."
+how = "Follow .arf/NETWORK.md; independently test and merge each slice."
+backup = "Keep local access working; restore a matching database backup for incompatible schema rollback."
+
+[context]
+id = "010-network-foundation"
+status = "complete"
+depends_on = ["008-desktop"]
+branch = "feat/network-foundation"
+spec = ".arf/NETWORK.md"
+acceptance = ["Stable distinct node/community IDs survive restart and migration", "Existing authorization and content survive migration", "Define identity and connection contracts without advertising an unimplemented listener"]
+validation = ["Real PostgreSQL migration rollback and restart tests", "Full collaboration VM regression"]
+evidence = "make test and make lint passed, including workspace tests, real Documents D-Bus integration, formatting, Clippy and Nix parsing. Full NixOS collaboration VM passed in 143.31s, with fresh and upgraded installations, distinct UUIDs, authorized reads, migration rollback, restart stability, missing-identity fail-closed behavior and existing collaboration/reboot regressions. Parsed all 15 ARF tasks and checked dependency graph for cycles."
+validation_logs = ["/tmp/commons-network-foundation-vm.log"]
+vm_output = "/nix/store/wmazz8ssd0p08n3ryr72xrpry0i21zka-vm-test-run-commons-node-identity"
+limitations = ["No network listener or remote enrollment yet", "One community per installation", "IDs identify a node/community but are not authentication credentials", "Fresh-machine backup/restore remains alpha qualification"]
+implementation_commit = "73b229345f35d92f155ccb50768692833d8d8bfc"
