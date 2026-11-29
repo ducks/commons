@@ -15,3 +15,4 @@ evidence = "make test and make lint passed, including workspace tests, real Docu
 validation_logs = ["/tmp/commons-network-foundation-vm.log"]
 vm_output = "/nix/store/wmazz8ssd0p08n3ryr72xrpry0i21zka-vm-test-run-commons-node-identity"
 limitations = ["No network listener or remote enrollment yet", "One community per installation", "IDs identify a node/community but are not authentication credentials", "Fresh-machine backup/restore remains alpha qualification"]
+implementation_commit = "73b229345f35d92f155ccb50768692833d8d8bfc"
