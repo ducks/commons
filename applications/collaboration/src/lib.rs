@@ -24,7 +24,7 @@ use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 7;
+pub const SCHEMA_VERSION: i32 = 8;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -136,6 +136,18 @@ impl Service {
             tx.batch_execute(include_str!("../migrations/007-settings.sql"))
                 .await?;
         }
+        if previous <= 7 {
+            tx.batch_execute(include_str!("../migrations/008-node.sql"))
+                .await?;
+            tx.execute(
+                "INSERT INTO node_identity(node_id,community_id) VALUES($1::text::uuid,$2::text::uuid)",
+                &[&uuid::Uuid::new_v4().to_string(), &uuid::Uuid::new_v4().to_string()],
+            )
+            .await?;
+        }
+        // Never silently regenerate an identity lost from an existing installation.
+        tx.query_one("SELECT node_id FROM node_identity WHERE singleton", &[])
+            .await?;
         tx.execute("UPDATE commons_schema SET version=$1", &[&SCHEMA_VERSION])
             .await?;
         tx.execute(
@@ -864,6 +876,29 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<CurrentUser> {
         self.current(Self::caller(connection, &header).await?).await
+    }
+
+    async fn get_node_identity(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<commons_collaboration_api::NodeIdentity> {
+        let uid = Self::caller(connection, &header).await?;
+        if uid != 0 {
+            self.current(uid).await?;
+        }
+        let client = self.client.lock().await;
+        let row = client
+            .query_one(
+                "SELECT node_id::text,community_id::text FROM node_identity WHERE singleton",
+                &[],
+            )
+            .await
+            .map_err(internal)?;
+        Ok(commons_collaboration_api::NodeIdentity {
+            node_id: row.get(0),
+            community_id: row.get(1),
+        })
     }
 
     async fn ready(

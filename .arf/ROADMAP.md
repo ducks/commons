@@ -14,15 +14,21 @@ contract is [SPEC.md](SPEC.md). Slices 000 through 008 are complete.
 | 006 | Forum behavior | 004 | Complete: atomic topic opening, shared replies and revision-checked moderation |
 | 007 | Profiles and settings | 005, 006 | Complete: revision-checked profiles, private preferences and notification policy |
 | 008 | Desktop client | 005, 006, 007 | Complete: packaged Tauri/Svelte chat, forum and settings with native two-user tests |
-| 009 | Alpha qualification | 008 | Two-user demo, native tests, recovery and packaged runbook |
+| 010 | Node identity and network contract | 008 | Complete: persistent IDs and protocol boundaries |
+| 011 | Remote identity | 010 | Invite enrollment, device sessions, shared authorization |
+| 012 | Network gateway | 011 | HTTPS operations and resumable updates |
+| 013 | Desktop connections | 012 | Add/join/switch nodes with isolated sessions |
+| 014 | Network qualification | 013 | Server plus two clients and interactive demo |
+| 009 | Alpha qualification | 014 | Backup/restore and release runbook |
 
-Implementation order is numeric even where dependencies allow independent work.
+Implementation order is 010 through 014, then 009. Follow dependencies, not
+numeric sorting; the network pivot defers local-only alpha qualification.
 There must be no stacked feature branches. Each slice lists a suggested branch,
 acceptance criteria, checks and a fallback. A fallback is a recovery option,
 not permission to discard data or weaken access controls.
 
 000 through 008 are evidence from the existing repository, not work to redo.
-009 (alpha qualification) is the next implementation task.
+010 is complete. 011 (remote identity and sessions) is next.
 
 For every completed slice:
 - Put validation evidence and implementation/merge commits in its ARF context.
@@ -30,5 +36,5 @@ For every completed slice:
 - Keep SPEC.md consistent with the actual accepted design.
 - Distinguish remaining limitations from passed acceptance criteria.
 
-The alpha is a local Linux collaboration product, not a remotely hosted forum.
-A public network service needs a subsequent identity/transport/deployment plan.
+The target alpha supports direct desktop connections to community nodes.
+Federation is deferred. The current implementation still uses local D-Bus.

@@ -1,0 +1,13 @@
+what = "Expose authenticated community operations over HTTPS"
+why = "People must participate from their own machines while preserving existing access guarantees."
+how = "Follow .arf/NETWORK.md; independently test and merge each slice."
+backup = "Keep local access working; restore a matching database backup for incompatible schema rollback."
+
+[context]
+id = "012-network-gateway"
+status = "pending"
+depends_on = ["011-remote-identity"]
+branch = "feat/network-gateway"
+spec = ".arf/NETWORK.md"
+acceptance = ["Discovery exposes only public IDs and implemented protocol capabilities", "Versioned operations cover chat, forum, settings and resumable delivery", "Each call authenticates session and current membership", "TLS, request/time/concurrency/rate limits and redacted errors are configured"]
+validation = ["Real HTTP and PostgreSQL integration tests", "TLS, oversized request, revocation and retry tests"]

@@ -1,4 +1,4 @@
-what = "Qualify and document the local Commons collaboration alpha"
+what = "Qualify and document the networked Commons collaboration alpha"
 why = "A useful alpha needs a reproducible two-user experience and demonstrated recovery, not just passing component tests."
 how = "Assemble a demo NixOS configuration and seed command using service APIs. Add database backup/restore instructions, binding reconciliation, readiness diagnostics and the full acceptance runbook. Prepare a date-versioned release cut only after qualification."
 backup = "Retain the last tested package and database backup; restore a matching release/schema rather than blindly rolling back a migrated database."
@@ -6,8 +6,8 @@ backup = "Retain the last tested package and database backup; restore a matching
 [context]
 id = "009-alpha"
 status = "pending"
-depends_on = ["008-desktop"]
+depends_on = ["014-network-qualification"]
 branch = "feat/collaboration-alpha"
 spec = ".arf/SPEC.md"
-acceptance = ["Complete the two-user and test-bot scenario in SPEC section 9","Fresh VM installation and reboot preserve expected state","Backup restored into a fresh VM preserves content and verifies identity bindings before enabling access","Limits and local-only scope are documented and configurable","No public release claims unsupported network login or Discourse compatibility","No credentials or message bodies appear in routine logs/artifacts"]
+acceptance = ["Complete the two-user and test-bot scenario in SPEC section 9","Fresh VM installation and reboot preserve expected state","Backup restored into a fresh VM preserves content and verifies identity bindings before enabling access","Limits and direct-client networking scope are documented and configurable","No public release claims federation or Discourse compatibility","No credentials or message bodies appear in routine logs/artifacts"]
 validation = ["Full NixOS multi-user acceptance scenario","Fresh-machine restore and incompatible-schema rejection","Desktop screenshots and native client checks","Record measured resource use for the actual fixture, without extrapolating capacity"]

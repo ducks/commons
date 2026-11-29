@@ -1,0 +1,13 @@
+what = "Authenticate remote participants independently of Linux accounts"
+why = "People must participate from their own machines while preserving existing access guarantees."
+how = "Follow .arf/NETWORK.md; independently test and merge each slice."
+backup = "Keep local access working; restore a matching database backup for incompatible schema rollback."
+
+[context]
+id = "011-remote-identity"
+status = "pending"
+depends_on = ["010-network-foundation"]
+branch = "feat/remote-identity"
+spec = ".arf/NETWORK.md"
+acceptance = ["Single-use expiring invites create human principals without Unix accounts", "Per-device opaque sessions are hashed at rest, bounded, expiring and revocable", "Local and remote actors share permission checks including lock-wait revocation", "Replay, disabled users, expired sessions and actor spoofing fail closed"]
+validation = ["Real PostgreSQL concurrent enrollment and revocation tests", "Local D-Bus regression"]

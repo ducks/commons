@@ -14,6 +14,12 @@ pub use messages::*;
 pub const BUS_NAME: &str = "org.commons.Collaboration";
 pub const OBJECT_PATH: &str = "/org/commons/Collaboration";
 
+#[derive(Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
+pub struct NodeIdentity {
+    pub node_id: String,
+    pub community_id: String,
+}
+
 #[derive(Debug, zbus::DBusError)]
 #[zbus(prefix = "org.commons.Collaboration.Error")]
 pub enum AccessError {
@@ -79,6 +85,7 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn get_node_identity(&self) -> zbus::Result<NodeIdentity>;
     fn get_own_settings(&self) -> Result<UserSettings, AccessError>;
     fn update_own_profile(&self, request: ProfileUpdate) -> Result<UserSettings, AccessError>;
     fn update_own_preferences(

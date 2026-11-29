@@ -104,3 +104,12 @@ See [the desktop guide](applications/desktop/README.md) for installation, behavi
 security boundaries and limitations. `make desktop-check` checks the host and UI;
 `make desktop-vm-test` exercises two real Linux users in packaged native windows
 and captures screenshots. This remains a local Linux product, not a network login.
+
+## Network direction
+
+The next milestone is joining community nodes from separate machines. The
+[network plan](.arf/NETWORK.md) covers invite-based accounts, HTTPS access and
+saved desktop connections. `commonsctl node-identity` now exposes stable node
+and community IDs, persisted in schema 8. Remote authentication, the network
+listener and desktop connections remain subsequent roadmap slices; the current
+client still uses local D-Bus.
