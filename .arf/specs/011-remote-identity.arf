@@ -15,3 +15,4 @@ evidence = "Workspace tests, Documents D-Bus regression, formatting, Clippy and 
 validation_logs = ["/tmp/commons-remote-final-vm.log", "/tmp/commons-remote-final-checks.log"]
 vm_outputs = ["/nix/store/j2xyvw45332i2j779shzk33z3v2fsz69-vm-test-run-commons-remote-identity", "/nix/store/nayn05fnbr2j6bbyna69y706graw3n9d-vm-test-run-commons-remote-local-regression"]
 limitations = ["Enrollment and authenticated calls are an in-process Rust API, not a network listener", "Desktop still uses local D-Bus; saved remote connections remain 013", "Remote re-enabling/account linking are not implemented", "Invitation recovery records last until expiry; sessions expire absolutely", "HTTP/TLS, rate limits and OpenAPI contract remain 012", "UI unchanged; no new screenshots captured"]
+implementation_commit = "8434801722fc2ee4e689406793655ea5f5964c42"
