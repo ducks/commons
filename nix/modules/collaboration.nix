@@ -65,7 +65,7 @@ in {
     };
     maxActivityEntries = lib.mkOption {
       type = lib.types.ints.between 1 100000; default = 10000;
-      description = "Global maximum principal/channel activity leases.";
+      description = "Global maximum device/channel activity leases; local sessions share one lease per UID.";
     };
     presenceTtlSeconds = lib.mkOption {
       type = lib.types.ints.between 1 3600; default = 60;
@@ -78,6 +78,26 @@ in {
     activityEnabled = lib.mkOption {
       type = lib.types.bool; default = true;
       description = "Enable ephemeral channel presence and typing independently of durable chat.";
+    };
+    inviteTtlSeconds = lib.mkOption {
+      type = lib.types.ints.between 1 2592000; default = 86400;
+      description = "Invitation lifetime; consumed/revoked records are retained until expiry for recovery.";
+    };
+    sessionTtlSeconds = lib.mkOption {
+      type = lib.types.ints.between 1 31536000; default = 2592000;
+      description = "Absolute device session lifetime, without sliding renewal.";
+    };
+    maxInvites = lib.mkOption {
+      type = lib.types.ints.between 1 100000; default = 1000;
+      description = "Maximum unexpired invitation records, including consumed and revoked invitations.";
+    };
+    maxSessionsPerPrincipal = lib.mkOption {
+      type = lib.types.ints.between 1 1000; default = 10;
+      description = "Maximum active sessions for each remote principal.";
+    };
+    maxInviteGrants = lib.mkOption {
+      type = lib.types.ints.between 0 1000; default = 20;
+      description = "Maximum explicit scope grants on a new-member invitation.";
     };
     package = lib.mkOption {
       type = lib.types.package;
@@ -120,7 +140,7 @@ in {
       serviceConfig = {
         Type = "dbus";
         BusName = "org.commons.Collaboration";
-        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes} --max-event-batch ${toString cfg.maxEventBatch} --retained-events ${toString cfg.retainedEvents} --wakeup-interval-seconds ${toString cfg.wakeupIntervalSeconds} --max-mentions ${toString cfg.maxMentions} --max-summary-count ${toString cfg.maxSummaryCount} --max-activity-entries ${toString cfg.maxActivityEntries} --presence-ttl-seconds ${toString cfg.presenceTtlSeconds} --typing-ttl-seconds ${toString cfg.typingTtlSeconds} ${lib.optionalString (!cfg.activityEnabled) "--disable-activity"}";
+        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes} --max-event-batch ${toString cfg.maxEventBatch} --retained-events ${toString cfg.retainedEvents} --wakeup-interval-seconds ${toString cfg.wakeupIntervalSeconds} --max-mentions ${toString cfg.maxMentions} --max-summary-count ${toString cfg.maxSummaryCount} --max-activity-entries ${toString cfg.maxActivityEntries} --presence-ttl-seconds ${toString cfg.presenceTtlSeconds} --typing-ttl-seconds ${toString cfg.typingTtlSeconds} --invite-ttl-seconds ${toString cfg.inviteTtlSeconds} --session-ttl-seconds ${toString cfg.sessionTtlSeconds} --max-invites ${toString cfg.maxInvites} --max-sessions-per-principal ${toString cfg.maxSessionsPerPrincipal} --max-invite-grants ${toString cfg.maxInviteGrants} ${lib.optionalString (!cfg.activityEnabled) "--disable-activity"}";
         User = "commons-collaboration";
         Group = "commons-collaboration";
         UMask = "0077";

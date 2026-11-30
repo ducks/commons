@@ -81,11 +81,19 @@ pub(crate) async fn scope(tx: &Transaction<'_>, caller: &str, scope_id: &str) ->
 }
 
 impl Service {
-    pub(crate) async fn new_scope(&self, uid: u32, kind: &str, name: &str) -> Result<Scope> {
+    pub(crate) async fn new_scope(
+        &self,
+        caller_context: crate::Caller,
+        kind: &str,
+        name: &str,
+    ) -> Result<Scope> {
         let name = title(name)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let caller = self.current_with(&tx, uid).await.map_err(identity)?;
+        let caller = self
+            .current_with(&tx, caller_context)
+            .await
+            .map_err(identity)?;
         let new_id = uuid::Uuid::new_v4().to_string();
         tx.execute(
             "INSERT INTO access_scopes(id,kind,title) VALUES($1,$2,$3)",
@@ -104,7 +112,7 @@ impl Service {
                 &[&new_id, &name]).await.map_err(database)?;
         }
         crate::delivery::record(&tx, &new_id, "", "", "scope_changed", None).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(Scope {
             id: new_id,
             kind: kind.into(),
@@ -115,14 +123,17 @@ impl Service {
 
     pub(crate) async fn new_topic(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         space_id: &str,
         name: &str,
     ) -> Result<Conversation> {
         let name = title(name)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let caller = self.current_with(&tx, uid).await.map_err(identity)?;
+        let caller = self
+            .current_with(&tx, caller_context)
+            .await
+            .map_err(identity)?;
         let parent = scope(&tx, &caller.principal_id, space_id).await?;
         if parent.kind != "space" {
             return Err(denied());
@@ -131,7 +142,7 @@ impl Service {
         tx.execute("INSERT INTO conversations(id,kind,scope_id,scope_kind,title) VALUES($1,'topic',$2,'space',$3)",
             &[&new_id, &space_id, &name]).await.map_err(database)?;
         crate::delivery::record(&tx, space_id, &new_id, "", "conversation_changed", None).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(Conversation {
             id: new_id,
             kind: "topic".into(),
@@ -141,27 +152,37 @@ impl Service {
         })
     }
 
-    pub(crate) async fn read_space(&self, uid: u32, scope_id: &str) -> Result<Scope> {
+    pub(crate) async fn read_space(
+        &self,
+        caller_context: crate::Caller,
+        scope_id: &str,
+    ) -> Result<Scope> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let caller = self.current_with(&tx, uid).await.map_err(identity)?;
+        let caller = self
+            .current_with(&tx, caller_context)
+            .await
+            .map_err(identity)?;
         let result = scope(&tx, &caller.principal_id, scope_id).await?;
         if result.kind != "space" {
             return Err(denied());
         }
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
 
     pub(crate) async fn read_conversation(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         conversation_id: &str,
     ) -> Result<Conversation> {
         id(conversation_id)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let caller = self.current_with(&tx, uid).await.map_err(identity)?;
+        let caller = self
+            .current_with(&tx, caller_context)
+            .await
+            .map_err(identity)?;
         let row = tx
             .query_opt(
                 "SELECT id,kind,scope_id,title FROM conversations WHERE id=$1",
@@ -171,7 +192,7 @@ impl Service {
             .map_err(database)?
             .ok_or_else(denied)?;
         let parent = scope(&tx, &caller.principal_id, row.get::<_, &str>(2)).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(Conversation {
             id: row.get(0),
             kind: row.get(1),
@@ -183,7 +204,7 @@ impl Service {
 
     pub(crate) async fn change_member(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         scope_id: &str,
         target: &str,
         role: &str,
@@ -194,7 +215,10 @@ impl Service {
         }
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let caller = self.current_with(&tx, uid).await.map_err(identity)?;
+        let caller = self
+            .current_with(&tx, caller_context)
+            .await
+            .map_err(identity)?;
         let parent = scope(&tx, &caller.principal_id, scope_id).await?;
         if !["owner", "moderator"].contains(&parent.role.as_str()) {
             return Err(denied());
@@ -255,21 +279,29 @@ impl Service {
             )
             .await?;
         }
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         if role == "none" {
             self.activity
                 .lock()
                 .await
-                .remove(&(scope_id.into(), target.into()));
+                .retain(|(scope, principal, _), _| scope != scope_id || principal != target);
         }
         Ok(())
     }
 
-    pub(crate) async fn spaces(&self, uid: u32, token: &str, limit: u32) -> Result<ScopePage> {
+    pub(crate) async fn spaces(
+        &self,
+        caller_context: crate::Caller,
+        token: &str,
+        limit: u32,
+    ) -> Result<ScopePage> {
         let fetch = page_limit(limit, self.max_page_size)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let caller = self.current_with(&tx, uid).await.map_err(identity)?;
+        let caller = self
+            .current_with(&tx, caller_context)
+            .await
+            .map_err(identity)?;
         let after = cursor::decode(
             &self.cursor_key,
             token,
@@ -304,13 +336,13 @@ impl Service {
         } else {
             String::new()
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(ScopePage { items, next_cursor })
     }
 
     pub(crate) async fn conversations(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         query: ConversationQuery,
     ) -> Result<ConversationPage> {
         let fetch = page_limit(query.limit, self.max_page_size)?;
@@ -321,7 +353,10 @@ impl Service {
         }
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let caller = self.current_with(&tx, uid).await.map_err(identity)?;
+        let caller = self
+            .current_with(&tx, caller_context)
+            .await
+            .map_err(identity)?;
         if !query.space_id.is_empty() {
             let parent = scope(&tx, &caller.principal_id, &query.space_id).await?;
             if parent.kind != "space" {
@@ -359,7 +394,7 @@ impl Service {
         } else {
             String::new()
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(ConversationPage { items, next_cursor })
     }
 }

@@ -5,6 +5,9 @@ mod cursor;
 mod delivery;
 mod forum;
 mod messages;
+mod remote;
+#[cfg(test)]
+mod remote_tests;
 mod settings;
 use commons_collaboration_api::{
     AccessError, ActivityPage, ChangePage, ChatSummaryPage, Conversation, ConversationPage,
@@ -19,12 +22,13 @@ use commons_collaboration_api::{
     MessageQuery, OpenTopic, OpenedTopic, SendBotMessage, SendMessage,
 };
 use nix::unistd::{Group, Uid, User, getgrouplist};
+pub use remote::{RemoteClient, RemoteConfig};
 use std::ffi::CString;
 use tokio::sync::Mutex;
 use tokio_postgres::{Client, NoTls, Transaction};
 use zbus::{Connection, fdo, message::Header};
 
-pub const SCHEMA_VERSION: i32 = 8;
+pub const SCHEMA_VERSION: i32 = 9;
 pub type DatabaseTask = tokio::task::JoinHandle<Result<(), tokio_postgres::Error>>;
 
 fn denied() -> fdo::Error {
@@ -42,9 +46,29 @@ fn conflict() -> fdo::Error {
     )
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Caller {
+    Local(u32),
+    Session([u8; 32]),
+}
+
+struct Principal {
+    principal_id: String,
+}
+
 struct Actor {
-    user: CurrentUser,
+    user: Principal,
     kind: String,
+}
+
+pub struct Config {
+    pub group: String,
+    pub max_page_size: u32,
+    pub max_message_bytes: usize,
+    pub max_event_batch: u32,
+    pub retained_events: u32,
+    pub chat: ChatConfig,
+    pub remote: RemoteConfig,
 }
 
 pub struct Service {
@@ -57,18 +81,23 @@ pub struct Service {
     chat_config: ChatConfig,
     activity: Mutex<chat::Activity>,
     max_event_batch: u32,
+    remote_config: RemoteConfig,
 }
 
 impl Service {
     pub async fn connect(
         database: &str,
-        group: String,
-        max_page_size: u32,
-        max_message_bytes: usize,
-        max_event_batch: u32,
-        retained_events: u32,
-        chat_config: ChatConfig,
+        config: Config,
     ) -> Result<(Self, DatabaseTask), Box<dyn std::error::Error>> {
+        let Config {
+            group,
+            max_page_size,
+            max_message_bytes,
+            max_event_batch,
+            retained_events,
+            chat: chat_config,
+            remote: remote_config,
+        } = config;
         if !(1..=1000).contains(&max_page_size) {
             return Err("max page size must be between 1 and 1000".into());
         }
@@ -79,6 +108,7 @@ impl Service {
             return Err("invalid event batch or retention limit".into());
         }
         chat_config.validate()?;
+        remote_config.validate()?;
         let (mut client, connection) = tokio_postgres::connect(database, NoTls).await?;
         let database_task = tokio::spawn(connection);
         let tx = client.transaction().await?;
@@ -145,6 +175,10 @@ impl Service {
             )
             .await?;
         }
+        if previous <= 8 {
+            tx.batch_execute(include_str!("../migrations/009-remote.sql"))
+                .await?;
+        }
         // Never silently regenerate an identity lost from an existing installation.
         tx.query_one("SELECT node_id FROM node_identity WHERE singleton", &[])
             .await?;
@@ -180,21 +214,23 @@ impl Service {
                 chat_config,
                 activity: Mutex::new(Default::default()),
                 max_event_batch,
+                remote_config,
             },
             database_task,
         ))
     }
 
-    async fn caller(connection: &Connection, header: &Header<'_>) -> fdo::Result<u32> {
+    async fn caller(connection: &Connection, header: &Header<'_>) -> fdo::Result<Caller> {
         let sender = header.sender().ok_or_else(denied)?;
         zbus::fdo::DBusProxy::new(connection)
             .await?
             .get_connection_unix_user(sender.clone().into())
             .await
+            .map(Caller::Local)
     }
 
     async fn administrator(connection: &Connection, header: &Header<'_>) -> fdo::Result<()> {
-        if Self::caller(connection, header).await? != 0 {
+        if Self::caller(connection, header).await? != Caller::Local(0) {
             return Err(denied());
         }
         Ok(())
@@ -225,17 +261,28 @@ impl Service {
         Ok(user)
     }
 
-    async fn current(&self, uid: u32) -> fdo::Result<CurrentUser> {
+    async fn current(&self, caller: Caller) -> fdo::Result<CurrentUser> {
+        let Caller::Local(uid) = caller else {
+            return Err(denied());
+        };
         let client = self.client.lock().await;
-        self.current_with(&*client, uid).await
+        let principal = self.current_with(&*client, caller).await?;
+        let user = User::from_uid(Uid::from_raw(uid))
+            .map_err(internal)?
+            .ok_or_else(denied)?;
+        Ok(CurrentUser {
+            principal_id: principal.principal_id,
+            account: user.name,
+            uid,
+        })
     }
 
     async fn current_with<C: tokio_postgres::GenericClient + Sync>(
         &self,
         client: &C,
-        uid: u32,
-    ) -> fdo::Result<CurrentUser> {
-        let actor = self.actor_with(client, uid).await?;
+        caller: Caller,
+    ) -> fdo::Result<Principal> {
+        let actor = self.actor_with(client, caller).await?;
         if actor.kind != "human" {
             return Err(denied());
         }
@@ -245,28 +292,75 @@ impl Service {
     async fn actor_with<C: tokio_postgres::GenericClient + Sync>(
         &self,
         client: &C,
-        uid: u32,
+        caller: Caller,
     ) -> fdo::Result<Actor> {
+        let Caller::Local(uid) = caller else {
+            return self.session_actor(client, caller).await;
+        };
         let user = User::from_uid(Uid::from_raw(uid))
             .map_err(internal)?
             .ok_or_else(denied)?;
         self.eligible(&user)?;
         let row = client.query_opt(
-            "SELECT id, account, kind FROM principals WHERE linux_uid=$1 AND enabled AND kind IN ('human','bot') FOR SHARE",
+            "SELECT id, account, kind FROM principals WHERE linux_uid=$1 AND enabled AND identity_mode='local' AND kind IN ('human','bot') FOR SHARE",
             &[&i64::from(uid)],
         ).await.map_err(internal)?.ok_or_else(denied)?;
-        let account: String = row.get(1);
-        if account != user.name {
+        if row.get::<_, String>(1) != user.name {
             return Err(denied());
         }
         Ok(Actor {
             kind: row.get(2),
-            user: CurrentUser {
+            user: Principal {
                 principal_id: row.get(0),
-                account,
-                uid,
             },
         })
+    }
+
+    async fn finish(&self, tx: Transaction<'_>, caller: Caller) -> Result<(), AccessError> {
+        // Recheck absolute session expiry after any operation's lock waits.
+        self.actor_with(&tx, caller)
+            .await
+            .map_err(access::identity)?;
+        tx.commit().await.map_err(access::database)
+    }
+
+    async fn disable_principal(&self, principal_id: &str) -> fdo::Result<()> {
+        let mut client = self.client.lock().await;
+        let tx = client.transaction().await.map_err(internal)?;
+        // Enrollment locks invitations before principals; serialize lifecycle changes
+        // with enrollment to avoid reversing that order during device pairing.
+        tx.execute("SELECT pg_advisory_xact_lock(2026112901)", &[])
+            .await
+            .map_err(internal)?;
+        if tx
+            .execute(
+                "UPDATE principals SET enabled=FALSE WHERE id=$1 AND kind<>'system'",
+                &[&principal_id],
+            )
+            .await
+            .map_err(internal)?
+            != 1
+        {
+            return Err(fdo::Error::InvalidArgs("unknown principal".into()));
+        }
+        tx.execute(
+            "UPDATE remote_sessions SET revoked=TRUE WHERE principal_id=$1",
+            &[&principal_id],
+        )
+        .await
+        .map_err(internal)?;
+        tx.execute(
+            "UPDATE remote_invites SET revoked=TRUE WHERE target_principal=$1",
+            &[&principal_id],
+        )
+        .await
+        .map_err(internal)?;
+        tx.commit().await.map_err(internal)?;
+        self.activity
+            .lock()
+            .await
+            .retain(|(_, principal, _), _| principal != principal_id);
+        Ok(())
     }
 
     async fn bind_account(&self, account: &str, kind: &str) -> fdo::Result<CurrentUser> {
@@ -878,13 +972,58 @@ impl Service {
         self.current(Self::caller(connection, &header).await?).await
     }
 
+    async fn issue_invite(
+        &self,
+        request: commons_collaboration_api::InviteRequest,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<commons_collaboration_api::Invitation, AccessError> {
+        Self::administrator(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.create_invite(request).await
+    }
+    async fn get_invite_status(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<commons_collaboration_api::InviteStatus, AccessError> {
+        Self::administrator(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.invitation_status(id).await
+    }
+    async fn revoke_invite(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), AccessError> {
+        Self::administrator(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.revoke_invitation(id).await
+    }
+    async fn revoke_session(
+        &self,
+        id: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), AccessError> {
+        Self::administrator(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.revoke_device(id).await
+    }
+
     async fn get_node_identity(
         &self,
         #[zbus(connection)] connection: &Connection,
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<commons_collaboration_api::NodeIdentity> {
         let uid = Self::caller(connection, &header).await?;
-        if uid != 0 {
+        if uid != Caller::Local(0) {
             self.current(uid).await?;
         }
         let client = self.client.lock().await;
@@ -907,7 +1046,7 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<u32> {
         let uid = Self::caller(connection, &header).await?;
-        if uid != 0 {
+        if uid != Caller::Local(0) {
             self.current(uid).await?;
         }
         let client = self.client.lock().await;
@@ -938,23 +1077,7 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<()> {
         Self::administrator(connection, &header).await?;
-        let client = self.client.lock().await;
-        if client
-            .execute(
-                "UPDATE principals SET enabled=FALSE WHERE id=$1 AND kind<>'system'",
-                &[&principal_id],
-            )
-            .await
-            .map_err(internal)?
-            != 1
-        {
-            return Err(fdo::Error::InvalidArgs("unknown principal".into()));
-        }
-        self.activity
-            .lock()
-            .await
-            .retain(|(_, principal), _| principal != principal_id);
-        Ok(())
+        self.disable_principal(principal_id).await
     }
 
     async fn rebind_user(
@@ -974,7 +1097,7 @@ impl Service {
             .map_err(internal)?;
         let row = tx
             .query_opt(
-                "SELECT linux_uid,enabled FROM principals WHERE id=$1 AND kind IN ('human','bot') FOR UPDATE",
+                "SELECT linux_uid,enabled FROM principals WHERE id=$1 AND identity_mode='local' AND kind IN ('human','bot') FOR UPDATE",
                 &[&principal_id],
             )
             .await

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
+mod remote;
+pub use remote::*;
 mod settings;
 pub use settings::*;
 mod forum;
@@ -85,6 +87,10 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn issue_invite(&self, request: InviteRequest) -> Result<Invitation, AccessError>;
+    fn get_invite_status(&self, id: &str) -> Result<InviteStatus, AccessError>;
+    fn revoke_invite(&self, id: &str) -> Result<(), AccessError>;
+    fn revoke_session(&self, id: &str) -> Result<(), AccessError>;
     fn get_node_identity(&self) -> zbus::Result<NodeIdentity>;
     fn get_own_settings(&self) -> Result<UserSettings, AccessError>;
     fn update_own_profile(&self, request: ProfileUpdate) -> Result<UserSettings, AccessError>;

@@ -212,6 +212,23 @@ enum Command {
     Whoami,
     Ready,
     NodeIdentity,
+    IssueInvite {
+        #[arg(long, default_value = "")]
+        target_principal: String,
+        #[arg(long)]
+        scope: Vec<String>,
+        #[arg(long, default_value = "member", value_parser = ["member", "moderator"])]
+        role: String,
+    },
+    InviteStatus {
+        id: String,
+    },
+    RevokeInvite {
+        id: String,
+    },
+    RevokeSession {
+        id: String,
+    },
     BindUser {
         account: String,
     },
@@ -666,6 +683,42 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
         Command::Whoami => Some(proxy.get_current_user().await?),
+        Command::IssueInvite {
+            target_principal,
+            scope,
+            role,
+        } => {
+            let request = commons_collaboration_api::InviteRequest {
+                target_principal,
+                grants: scope
+                    .into_iter()
+                    .map(|scope_id| commons_collaboration_api::InviteGrant {
+                        scope_id,
+                        role: role.clone(),
+                    })
+                    .collect(),
+            };
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.issue_invite(request).await?)?
+            );
+            None
+        }
+        Command::InviteStatus { id } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.get_invite_status(&id).await?)?
+            );
+            None
+        }
+        Command::RevokeInvite { id } => {
+            proxy.revoke_invite(&id).await?;
+            None
+        }
+        Command::RevokeSession { id } => {
+            proxy.revoke_session(&id).await?;
+            None
+        }
         Command::NodeIdentity => {
             println!(
                 "{}",

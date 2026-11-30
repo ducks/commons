@@ -43,11 +43,10 @@ impl ChatConfig {
     }
 }
 pub(crate) struct Lease {
-    uid: u32,
     until: Instant,
     typing_until: Option<Instant>,
 }
-pub(crate) type Activity = BTreeMap<(String, String), Lease>;
+pub(crate) type Activity = BTreeMap<(String, String, crate::Caller), Lease>;
 pub(crate) enum Update {
     Presence(bool),
     Typing(bool),
@@ -56,14 +55,17 @@ pub(crate) enum Update {
 impl Service {
     pub(crate) async fn summaries(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         token: &str,
         limit: u32,
     ) -> Result<ChatSummaryPage> {
         let fetch = access::page_limit(limit, self.max_page_size)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         let after = cursor::decode(&self.cursor_key, token, principal, "chat", limit)?;
         let rows=tx.query("SELECT c.id FROM conversations c JOIN memberships m ON m.scope_id=c.scope_id WHERE c.kind='channel' AND m.principal_id=$1 AND c.id>$2 ORDER BY c.id LIMIT $3", &[&principal,&after,&fetch]).await.map_err(database)?;
@@ -105,13 +107,20 @@ impl Service {
         } else {
             String::new()
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(ChatSummaryPage { items, next_cursor })
     }
-    pub(crate) async fn mentions(&self, uid: u32, message: &str) -> Result<Vec<String>> {
+    pub(crate) async fn mentions(
+        &self,
+        caller_context: crate::Caller,
+        message: &str,
+    ) -> Result<Vec<String>> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let (message, _) =
             messages::authorized_message(&tx, &actor.user.principal_id, message).await?;
         let result = if message.base.hidden {
@@ -119,18 +128,21 @@ impl Service {
         } else {
             tx.query("SELECT principal_id FROM message_mentions WHERE message_id=$1 ORDER BY principal_id LIMIT 100", &[&message.base.id]).await.map_err(database)?.iter().map(|row|row.get(0)).collect()
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
     pub(crate) async fn update_activity(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         channel: &str,
         update: Update,
     ) -> Result<()> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let scope = messages::authorize(&tx, &actor.user.principal_id, channel).await?;
         if scope.kind != "channel" {
             return Err(invalid("activity requires a channel"));
@@ -138,10 +150,11 @@ impl Service {
         if self.chat_config.disable_activity {
             return Err(AccessError::Unavailable("channel activity disabled".into()));
         }
+        self.finish(tx, caller_context).await?;
         let mut activity = self.activity.lock().await;
         let now = Instant::now();
         activity.retain(|_, lease| lease.until > now);
-        let key = (channel.to_string(), actor.user.principal_id);
+        let key = (channel.to_string(), actor.user.principal_id, caller_context);
         match update {
             Update::Presence(false) => {
                 activity.remove(&key);
@@ -160,7 +173,6 @@ impl Service {
                     ));
                 }
                 let lease = activity.entry(key).or_insert(Lease {
-                    uid,
                     until: now,
                     typing_until: None,
                 });
@@ -173,12 +185,11 @@ impl Service {
                 }
             }
         }
-        tx.commit().await.map_err(database)?;
         Ok(())
     }
     pub(crate) async fn channel_activity(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         channel: &str,
         token: &str,
         limit: u32,
@@ -186,7 +197,10 @@ impl Service {
         access::page_limit(limit, self.max_page_size)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let scope = messages::authorize(&tx, &actor.user.principal_id, channel).await?;
         if scope.kind != "channel" {
             return Err(invalid("activity requires a channel"));
@@ -204,11 +218,11 @@ impl Service {
         )?;
         let mut activity = self.activity.lock().await;
         activity.retain(|_, lease| lease.until > Instant::now());
-        let mut items = Vec::new();
+        let mut aggregated: BTreeMap<String, ChannelActivity> = BTreeMap::new();
         let mut stale = Vec::new();
-        for ((cid, principal), lease) in activity
+        for ((cid, principal, device), lease) in activity
             .iter()
-            .filter(|((cid, principal), _)| cid == channel && principal > &after)
+            .filter(|((cid, principal, _), _)| cid == channel && principal > &after)
         {
             if tx
                 .query_opt(
@@ -219,17 +233,17 @@ impl Service {
                 .map_err(database)?
                 .is_none()
             {
-                stale.push((cid.clone(), principal.clone()));
+                stale.push((cid.clone(), principal.clone(), *device));
                 continue;
             }
-            let current = match self.actor_with(&tx, lease.uid).await {
+            let current = match self.actor_with(&tx, *device).await {
                 Ok(current) if current.user.principal_id == *principal => current,
                 Ok(_) => {
-                    stale.push((cid.clone(), principal.clone()));
+                    stale.push((cid.clone(), principal.clone(), *device));
                     continue;
                 }
                 Err(zbus::fdo::Error::AccessDenied(_)) => {
-                    stale.push((cid.clone(), principal.clone()));
+                    stale.push((cid.clone(), principal.clone(), *device));
                     continue;
                 }
                 Err(error) => return Err(access::identity(error)),
@@ -238,19 +252,23 @@ impl Service {
             if lease.until <= now {
                 continue;
             }
-            items.push(ChannelActivity {
-                principal_id: principal.clone(),
-                kind: current.kind,
-                typing: lease.typing_until.is_some_and(|until| until > now),
-                expires_in_ms: lease.until.saturating_duration_since(now).as_millis() as u64,
-            });
-            if items.len() > limit as usize {
-                break;
-            }
+            let entry = aggregated
+                .entry(principal.clone())
+                .or_insert(ChannelActivity {
+                    principal_id: principal.clone(),
+                    kind: current.kind.clone(),
+                    typing: false,
+                    expires_in_ms: 0,
+                });
+            entry.typing |= lease.typing_until.is_some_and(|until| until > now);
+            entry.expires_in_ms = entry
+                .expires_in_ms
+                .max(lease.until.saturating_duration_since(now).as_millis() as u64);
         }
         for key in stale {
             activity.remove(&key);
         }
+        let mut items: Vec<_> = aggregated.into_values().collect();
         let more = items.len() > limit as usize;
         items.truncate(limit as usize);
         let next_cursor = if more {
@@ -264,7 +282,7 @@ impl Service {
         } else {
             String::new()
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(ActivityPage { items, next_cursor })
     }
 }

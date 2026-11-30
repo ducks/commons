@@ -118,16 +118,16 @@ impl Service {
     }
     pub(crate) async fn send(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         request: SendMessage,
         invocation: Option<String>,
     ) -> Result<MessageEnvelope> {
-        self.send_with_mentions(uid, request, invocation, None)
+        self.send_with_mentions(caller_context, request, invocation, None)
             .await
     }
     pub(crate) async fn send_with_mentions(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         request: SendMessage,
         invocation: Option<String>,
         mut mentions: Option<Vec<String>>,
@@ -177,7 +177,10 @@ impl Service {
         let hash = Sha256::digest(fingerprint.as_bytes()).to_vec();
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         if actor.kind != principal_kind {
             return Err(denied());
         }
@@ -195,7 +198,7 @@ impl Service {
         if let Some(row) = tx.query_opt("SELECT request_hash,message_id FROM message_requests WHERE principal_id=$1 AND request_key=$2", &[&actor.user.principal_id,&request.request_key]).await.map_err(database)? {
             if row.get::<_, Vec<u8>>(0) != hash { return Err(AccessError::Conflict("request key already used with different content".into())); }
             let result = fetch(&tx, row.get(1)).await?;
-            tx.commit().await.map_err(database)?;
+            self.finish(tx, caller_context).await?;
             return Ok(result);
         }
         let closed: bool = tx
@@ -254,20 +257,27 @@ impl Service {
         )
         .await
         .map_err(database)?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
-    pub(crate) async fn read_message(&self, uid: u32, message: &str) -> Result<MessageEnvelope> {
+    pub(crate) async fn read_message(
+        &self,
+        caller_context: crate::Caller,
+        message: &str,
+    ) -> Result<MessageEnvelope> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let (result, _) = authorized_message(&tx, &actor.user.principal_id, message).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
     pub(crate) async fn change_message(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         request: EditMessage,
         hide: bool,
     ) -> Result<MessageEnvelope> {
@@ -276,7 +286,10 @@ impl Service {
         }
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let (message, scope) =
             authorized_message(&tx, &actor.user.principal_id, &request.message_id).await?;
         let author = message.base.author_id == actor.user.principal_id;
@@ -320,19 +333,22 @@ impl Service {
             .await?;
         }
         let result = fetch(&tx, &request.message_id).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
     pub(crate) async fn message_page(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         query: MessageQuery,
         history: bool,
     ) -> Result<MessagePage> {
         let fetch_limit = access::page_limit(query.limit, self.max_page_size)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let current = if history {
             let (message, _) =
                 authorized_message(&tx, &actor.user.principal_id, &query.conversation_id).await?;
@@ -390,7 +406,7 @@ impl Service {
         } else {
             String::new()
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(MessagePage { items, next_cursor })
     }
 }

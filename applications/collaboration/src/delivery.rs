@@ -67,10 +67,13 @@ pub(crate) async fn record(
 }
 
 impl Service {
-    pub(crate) async fn sync_start(&self, uid: u32) -> Result<String> {
+    pub(crate) async fn sync_start(&self, caller_context: crate::Caller) -> Result<String> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let row = tx
             .query_opt(
                 "SELECT sequence FROM delivery_streams WHERE principal_id=$1",
@@ -80,14 +83,22 @@ impl Service {
             .map_err(database)?;
         let sequence = row.map_or(0, |row| row.get(0));
         let token = encode(&self.delivery_key, &actor.user.principal_id, sequence)?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(token)
     }
-    pub(crate) async fn changes(&self, uid: u32, token: &str, limit: u32) -> Result<ChangePage> {
+    pub(crate) async fn changes(
+        &self,
+        caller_context: crate::Caller,
+        token: &str,
+        limit: u32,
+    ) -> Result<ChangePage> {
         access::page_limit(limit, self.max_event_batch)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         let after = decode(&self.delivery_key, principal, token)?;
         let rows = tx.query("SELECT sequence,kind,COALESCE(scope_id,''),conversation_id,message_id FROM delivery_events WHERE principal_id=$1 AND sequence>$2 ORDER BY sequence LIMIT $3", &[&principal,&after,&i64::from(limit)]).await.map_err(database)?;
@@ -142,7 +153,7 @@ impl Service {
             })
             .collect();
         let cursor = encode(&self.delivery_key, principal, scanned)?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(ChangePage {
             items,
             cursor,
@@ -151,13 +162,16 @@ impl Service {
     }
     pub(crate) async fn read_state(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         conversation: &str,
         mark: Option<u64>,
     ) -> Result<ReadPosition> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let scope = messages::authorize(&tx, &actor.user.principal_id, conversation).await?;
         let previous = tx
             .query_opt(
@@ -196,7 +210,7 @@ impl Service {
                 .await?;
             }
         }
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(ReadPosition {
             conversation_id: conversation.into(),
             position: position as u64,

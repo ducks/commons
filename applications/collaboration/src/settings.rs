@@ -65,12 +65,15 @@ async fn mute(
 impl Service {
     pub(crate) async fn own_settings(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         update: Option<Update>,
     ) -> Result<UserSettings> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         let current = load(&tx, principal, &actor.kind).await?;
         let mut modified = false;
@@ -130,14 +133,21 @@ impl Service {
         } else {
             current
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
-    pub(crate) async fn public_profile(&self, uid: u32, target: &str) -> Result<Profile> {
+    pub(crate) async fn public_profile(
+        &self,
+        caller_context: crate::Caller,
+        target: &str,
+    ) -> Result<Profile> {
         access::id(target)?;
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         if target != principal {
             let scope_id: String = tx.query_opt(
@@ -161,12 +171,15 @@ impl Service {
             display_name: row.get(1),
             avatar: row.get(2),
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
-    pub(crate) async fn settings_options(&self, uid: u32) -> Result<SettingsOptions> {
+    pub(crate) async fn settings_options(
+        &self,
+        caller_context: crate::Caller,
+    ) -> Result<SettingsOptions> {
         let client = self.client.lock().await;
-        self.actor_with(&*client, uid)
+        self.actor_with(&*client, caller_context)
             .await
             .map_err(access::identity)?;
         Ok(SettingsOptions {
@@ -177,13 +190,16 @@ impl Service {
     }
     pub(crate) async fn conversation_preferences(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         conversation: &str,
         update: Option<(u64, bool)>,
     ) -> Result<ConversationPreferences> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         messages::authorize(&tx, principal, conversation).await?;
         let mut current = mute(&tx, principal, conversation).await?;
@@ -198,17 +214,20 @@ impl Service {
                 current.revision += 1;
             }
         }
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(current)
     }
     pub(crate) async fn notification_summary(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         conversation: &str,
     ) -> Result<NotificationSummary> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         messages::authorize(&tx, principal, conversation).await?;
         let settings = load(&tx, principal, &actor.kind).await?;
@@ -242,17 +261,20 @@ impl Service {
             attention_count: attention.min(cap) as u32,
             attention_capped: attention > cap,
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
     pub(crate) async fn notification_decision(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         message_id: &str,
     ) -> Result<NotificationDecision> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let principal = &actor.user.principal_id;
         let (message, _) = messages::authorized_message(&tx, principal, message_id).await?;
         let settings = load(&tx, principal, &actor.kind).await?;
@@ -285,7 +307,7 @@ impl Service {
         } else {
             "eligible"
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(NotificationDecision {
             message_id: message_id.into(),
             notify: reason == "eligible",
@@ -294,7 +316,7 @@ impl Service {
     }
     pub(crate) async fn local_timestamp(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         timestamp_ms: u64,
     ) -> Result<LocalTimestamp> {
         if timestamp_ms > 253402300799999 {
@@ -302,7 +324,10 @@ impl Service {
         }
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let settings = load(&tx, &actor.user.principal_id, &actor.kind).await?;
         let row=tx.query_one("SELECT to_char(to_timestamp($1::bigint/1000.0) AT TIME ZONE $2,'YYYY-MM-DD HH24:MI:SS'),extract(epoch FROM ((to_timestamp($1::bigint/1000.0) AT TIME ZONE $2)-(to_timestamp($1::bigint/1000.0) AT TIME ZONE 'UTC')))::integer", &[&(timestamp_ms as i64),&settings.timezone]).await.map_err(database)?;
         let result = LocalTimestamp {
@@ -310,7 +335,7 @@ impl Service {
             timezone: settings.timezone,
             utc_offset_seconds: row.get(1),
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
 }

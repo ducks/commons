@@ -28,3 +28,7 @@ desktop-build:
 	nix-build -E 'let pkgs = import (builtins.fetchTarball { url = "https://github.com/NixOS/nixpkgs/archive/da6dc0e7b26060f2f71ce3ef7088fb56ee44fa36.tar.gz"; sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I="; }) {}; in import ./nix/desktop-package.nix { inherit pkgs; }' -o result-desktop
 desktop-vm-test:
 	nix-build nix/desktop-test.nix -o result-desktop-test
+
+.PHONY: remote-identity-vm-test
+remote-identity-vm-test:
+	nix-build nix/remote-identity-test.nix -o result-remote-identity-test
