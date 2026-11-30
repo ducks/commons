@@ -1,7 +1,7 @@
 # Collaboration identity foundation
 
-This slice provides local human identity, service readiness and administrative
-binding. Conversations and scoped membership are described in [ACCESS.md](ACCESS.md).
+This service provides local and remote human identity, service readiness and
+administrative binding. Remote sessions are described in [REMOTE.md](REMOTE.md). Conversations and scoped membership are described in [ACCESS.md](ACCESS.md).
 Shared messages are described in [MESSAGES.md](MESSAGES.md).
 Profiles and preferences are described in [SETTINGS.md](SETTINGS.md).
 The native client is described in [the desktop guide](../desktop/README.md).
@@ -38,7 +38,7 @@ commonsctl ready
 GetCurrentUser has no caller-supplied identity argument. The service asks the
 system bus for the sender's authenticated UID and checks the current NSS
 account, current group membership and enabled database binding for each call.
-Readiness returns supported schema version 8, after a database query; it is
+Readiness returns supported schema version 9, after a database query; it is
 available to root or a currently bound eligible user.
 
 ## Disable and rebind
@@ -79,10 +79,10 @@ The service exclusively owns database `commons-collaboration`. Peer authenticati
 allows its matching service account; other local database roles are rejected for
 this database. The module does not enable PostgreSQL TCP listening.
 
-Startup creates schema version 8 or migrates versions 1-7 to 8 transactionally under
+Startup creates schema version 9 or migrates versions 1-8 to 9 transactionally under
 a database advisory lock. A partial migration rolls back. Unknown versions,
 including zero, fail startup rather than altering the database. Repeated startup
-at version 8 does not recreate or replace identities.
+at version 9 does not recreate or replace identities.
 
 Database connection loss exits the process so systemd can restart it; requests
 during recovery fail explicitly. PostgreSQL remains authoritative. Do not
@@ -122,7 +122,7 @@ startup instead of silently creating another node. Keep a matched database
 backup when upgrading; schema 7 binaries reject schema 8 databases.
 
 One community per installation is the initial network model. These IDs prepare
-that boundary; they do not enable remote access. No HTTP listener, invitations
-or remote accounts exist yet. See ../../.arf/NETWORK.md for the staged contract.
+that boundary; they do not enable remote access. Remote accounts and invitations are now implemented internally (see [REMOTE.md](REMOTE.md));
+there is still no HTTP listener. See ../../.arf/NETWORK.md for the staged contract.
 Do not run an independent writable clone of a restored database under the same
 identity. IDs are not authentication credentials or signing keys.

@@ -4,7 +4,7 @@ let
     sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I=";
   }) {};
 in pkgs.testers.runNixOSTest {
-  name = "commons-node-identity";
+  name = "commons-remote-local-regression";
   nodes.machine = { ... }: {
     imports = [ ./modules/collaboration.nix ];
     services.commons.collaboration.enable = true;
@@ -29,6 +29,7 @@ in pkgs.testers.runNixOSTest {
     environment.etc."conversation-probe.py".source = ../tests/conversation-probe.py;
     environment.etc."settings-probe.py".source = ../tests/settings-probe.py;
     environment.etc."chat-probe.py".source = ../tests/chat-probe.py;
+    environment.etc."commons-008.sql".source = ../applications/collaboration/migrations/008-node.sql;
     environment.etc."commons-007.sql".source = ../applications/collaboration/migrations/007-settings.sql;
     environment.etc."commons-006.sql".source = ../applications/collaboration/migrations/006-forum.sql;
     environment.etc."commons-005.sql".source = ../applications/collaboration/migrations/005-chat.sql;
@@ -129,10 +130,23 @@ in pkgs.testers.runNixOSTest {
     machine.succeed("systemctl stop commons-collaboration")
     assert sql("SELECT version FROM commons_schema") == "7"
     sql("DROP TABLE node_identity")
+    machine.succeed(run_as("commons-collaboration", "psql -d commons-collaboration -v ON_ERROR_STOP=1 -f /etc/commons-008.sql"))
+    import uuid
+    migrated_node = str(uuid.uuid4())
+    migrated_community = str(uuid.uuid4())
+    sql("INSERT INTO node_identity(node_id,community_id) VALUES('" + migrated_node + "','" + migrated_community + "')")
+    sql("UPDATE commons_schema SET version=8; CREATE TABLE remote_sessions(conflict BOOLEAN)")
+    machine.succeed("systemctl reset-failed")
+    machine.fail("systemctl start commons-collaboration")
+    machine.succeed("systemctl stop commons-collaboration")
+    assert sql("SELECT version FROM commons_schema") == "8"
+    assert sql("SELECT count(*) FROM information_schema.columns WHERE table_name='principals' AND column_name='identity_mode'") == "0"
+    assert sql("SELECT count(*) FROM information_schema.tables WHERE table_name='remote_invites'") == "0"
+    sql("DROP TABLE remote_sessions")
     machine.succeed("systemctl reset-failed")
     machine.succeed("commonsctl ready")
     machine.wait_for_unit("commons-collaboration.service")
-    assert sql("SELECT version FROM commons_schema") == "8"
+    assert sql("SELECT version FROM commons_schema") == "9"
     assert sql("SELECT closed,topic_revision,next_position FROM conversations WHERE id='00000000-0000-0000-0000-000000000011'") == "f|1|2"
     assert sql("SELECT payload->>'text' FROM messages WHERE id='00000000-0000-0000-0000-000000000012'") == "retained opening"
     assert sql("SELECT account FROM principals WHERE linux_uid=1199") == "retired"
@@ -141,7 +155,7 @@ in pkgs.testers.runNixOSTest {
     assert set(identity) == {"node_id", "community_id"}
     assert uuid.UUID(identity["node_id"]).version == 4
     assert uuid.UUID(identity["community_id"]).version == 4
-    assert identity["node_id"] != identity["community_id"]
+    assert identity == {"node_id": migrated_node, "community_id": migrated_community}
     fresh.start()
     fresh.wait_for_unit("multi-user.target")
     fresh.wait_for_unit("postgresql.service")
@@ -229,7 +243,7 @@ in pkgs.testers.runNixOSTest {
     machine.succeed("systemctl reset-failed")
     machine.fail("systemctl start commons-collaboration")
     machine.succeed("systemctl stop commons-collaboration")
-    sql("UPDATE commons_schema SET version=8")
+    sql("UPDATE commons_schema SET version=9")
     machine.succeed("systemctl reset-failed")
     machine.succeed("systemctl start commons-collaboration")
     assert json.loads(machine.succeed(run_as("bob", "commonsctl whoami"))) == bob

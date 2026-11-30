@@ -36,7 +36,7 @@ async fn topic(tx: &Transaction<'_>, scope: &Scope, id: &str) -> Result<ForumTop
 impl Service {
     pub(crate) async fn open_forum_topic(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         request: OpenTopic,
     ) -> Result<OpenedTopic> {
         let title = access::title(&request.title)?;
@@ -56,7 +56,7 @@ impl Service {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
         let actor = self
-            .current_with(&tx, uid)
+            .current_with(&tx, caller_context)
             .await
             .map_err(access::identity)?;
         let lock_key = format!("{}:{}", actor.principal_id, request.request_key);
@@ -74,7 +74,7 @@ impl Service {
             if row.get::<_,Vec<u8>>(0)!=hash {return Err(AccessError::Conflict("request key already used with different content".into()));}
             let opening=messages::fetch(&tx,row.get(1)).await?;
             let topic=topic(&tx,&scope,&opening.base.conversation_id).await?;
-            tx.commit().await.map_err(database)?;
+            self.finish(tx, caller_context).await?;
             return Ok(OpenedTopic {topic,opening});
         }
         let id = uuid::Uuid::new_v4().to_string();
@@ -104,21 +104,28 @@ impl Service {
         .await
         .map_err(database)?;
         let topic = topic(&tx, &scope, &id).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(OpenedTopic { topic, opening })
     }
-    pub(crate) async fn forum_topic(&self, uid: u32, id: &str) -> Result<ForumTopic> {
+    pub(crate) async fn forum_topic(
+        &self,
+        caller_context: crate::Caller,
+        id: &str,
+    ) -> Result<ForumTopic> {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let scope = messages::authorize(&tx, &actor.user.principal_id, id).await?;
         let result = topic(&tx, &scope, id).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
     pub(crate) async fn forum_topics(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         query: ForumTopicQuery,
     ) -> Result<ForumTopicPage> {
         let fetch = access::page_limit(query.limit, self.max_page_size)?;
@@ -127,7 +134,10 @@ impl Service {
         }
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
-        let actor = self.actor_with(&tx, uid).await.map_err(access::identity)?;
+        let actor = self
+            .actor_with(&tx, caller_context)
+            .await
+            .map_err(access::identity)?;
         let scope = access::scope(&tx, &actor.user.principal_id, &query.space_id).await?;
         if scope.kind != "space" {
             return Err(denied());
@@ -157,12 +167,12 @@ impl Service {
         } else {
             String::new()
         };
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(ForumTopicPage { items, next_cursor })
     }
     pub(crate) async fn change_topic(
         &self,
-        uid: u32,
+        caller_context: crate::Caller,
         id: &str,
         expected_revision: u64,
         change: TopicChange,
@@ -170,7 +180,7 @@ impl Service {
         let mut client = self.client.lock().await;
         let tx = client.transaction().await.map_err(database)?;
         let actor = self
-            .current_with(&tx, uid)
+            .current_with(&tx, caller_context)
             .await
             .map_err(access::identity)?;
         let scope = messages::authorize(&tx, &actor.principal_id, id).await?;
@@ -187,7 +197,7 @@ impl Service {
         let event = match change {
             TopicChange::State(closed) => {
                 if current.closed == closed {
-                    tx.commit().await.map_err(database)?;
+                    self.finish(tx, caller_context).await?;
                     return Ok(current);
                 }
                 tx.execute("UPDATE conversations SET closed=$2,topic_revision=topic_revision+1 WHERE id=$1", &[&id,&closed]).await.map_err(database)?;
@@ -200,7 +210,7 @@ impl Service {
             TopicChange::Title(title) => {
                 let title = access::title(&title)?;
                 if title == current.conversation.title {
-                    tx.commit().await.map_err(database)?;
+                    self.finish(tx, caller_context).await?;
                     return Ok(current);
                 }
                 tx.execute(
@@ -230,7 +240,7 @@ impl Service {
         .await?;
         delivery::record(&tx, &scope.id, id, "", "conversation_changed", None).await?;
         let result = topic(&tx, &scope, id).await?;
-        tx.commit().await.map_err(database)?;
+        self.finish(tx, caller_context).await?;
         Ok(result)
     }
 }

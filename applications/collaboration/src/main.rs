@@ -1,11 +1,13 @@
 use clap::Parser;
-use commons_collaboration::{ChatConfig, Service};
+use commons_collaboration::{ChatConfig, Config, RemoteConfig, Service};
 use commons_collaboration_api::{BUS_NAME, OBJECT_PATH};
 
 #[derive(Parser)]
 struct Args {
     #[command(flatten)]
     chat: ChatConfig,
+    #[command(flatten)]
+    remote: RemoteConfig,
     #[arg(long, env = "COMMONS_DATABASE_URL")]
     database_url: String,
     #[arg(long, default_value = "commons-members")]
@@ -27,12 +29,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
     let (service, database_task) = Service::connect(
         &args.database_url,
-        args.member_group,
-        args.max_page_size,
-        args.max_message_bytes,
-        args.max_event_batch,
-        args.retained_events,
-        args.chat,
+        Config {
+            group: args.member_group,
+            max_page_size: args.max_page_size,
+            max_message_bytes: args.max_message_bytes,
+            max_event_batch: args.max_event_batch,
+            retained_events: args.retained_events,
+            chat: args.chat,
+            remote: args.remote,
+        },
     )
     .await?;
     let connection = zbus::connection::Builder::system()?

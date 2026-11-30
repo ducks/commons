@@ -1,8 +1,8 @@
 # Commons nodes and remote participation
 
 Accepted direction, 2026-11-29. This is a staged contract, not a claim that
-network access is implemented. Slice 010 persists identity; 011-014 deliver
-remote participation. The existing desktop and service remain local until then.
+network access is implemented. Slices 010-011 persist identity and implement
+remote sessions internally; 012-014 deliver network participation. The existing desktop and service remain local until then.
 
 ## Product
 
@@ -155,3 +155,18 @@ Cursor and retry ownership already use principal IDs. Preserve those contracts,
 but authenticate sessions on every retry and change-page read. Do not treat a
 valid old cursor or request key as a current access grant. Session expiry during
 lock waits requires an explicit fresh check before committing an operation.
+
+### 011 implementation boundary
+
+Remote identity/session support is implemented behind the Rust service API and
+root-only local administration. There is still no network listener. The shared
+operations use a private Local/Session caller context and a transport-neutral
+principal. Session digests identify device leases; activity aggregates valid
+leases by principal. Principal/session locks serialize revocation with accepted
+operations, and commit checks reject absolute expiry after lock waits.
+
+Invitation and session resource limits are configurable in the daemon/NixOS
+module. Device pairing requires a root-issued invite for an existing remote
+human. Consumed-invite status supports recovery until record expiry. The first
+network adapter must still add TLS integration, error/status mapping, HTTP bounds
+and rate limits, and an OpenAPI contract. None are implied by this foundation.

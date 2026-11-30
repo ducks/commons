@@ -1,10 +1,12 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-11-29.
+Status: implementation plan, updated 2026-11-30.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
 implemented, along with CLI/API forum workflows, profiles/settings and a native
-Tauri/Svelte desktop. Alpha qualification remains pending.
+Tauri/Svelte desktop. Node identity and remote identity/session support are
+implemented internally. Network transport, desktop connections and alpha
+qualification remain pending.
 
 ## 1. Product and first milestone
 
@@ -475,3 +477,22 @@ Backup/restore qualification and the reproducible alpha runbook remain slice 009
 contract. It supersedes the original local-only product scope, not the evidence
 from slices 000-008. Network capabilities remain planned until their individual
 acceptance tests pass. Alpha qualification (009) now follows 010-014.
+
+### Slice 011 implementation notes
+
+Schema 9 distinguishes local, remote and system identity modes. Local D-Bus
+identity still uses NSS/group/explicit bindings; remote human principals have no
+Unix account or UID. Domain operations accept a private caller context and check
+current identity and membership in their transactions. Session expiry is checked
+again before committing after lock waits. Sessions do not replace access rules.
+
+Root-only D-Bus/CLI administration issues expiring single-use invitations, inspects
+consumption for recovery, and revokes invitations or sessions. An in-process Rust
+API enrolls remote members or pairs devices and calls shared operations using
+hashed session credentials. This is groundwork for the HTTP adapter, not an
+exposed remote endpoint. Disabling principals revokes their sessions and pending
+pairing invites. Presence leases distinguish devices and aggregate by principal.
+
+See applications/collaboration/REMOTE.md for limits, retention, recovery and
+revocation semantics. Network transport and saved desktop connections remain
+012 and 013; no desktop or network enrollment flow is shipped by 011 alone.
