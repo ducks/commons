@@ -16,3 +16,4 @@ evidence = "Real NixOS/nginx/PostgreSQL HTTPS VM passed in 135.56s, including ve
 validation_logs = ["/tmp/commons-gateway-qualified.log", "/tmp/commons-gateway-final-checks.log"]
 vm_outputs = ["/nix/store/bwd3cisn66bynn69zi1pw732xcxm0vlj-vm-test-run-commons-https-gateway", "/nix/store/chv4dyz3d3wdfbgg3xhcycshzfzfns6a-vm-test-run-commons-remote-local-regression"]
 limitations = ["Desktop still uses local D-Bus; saved remote connections remain 013", "Separate server/client VM and native UI qualification remain 014; no UI changes or new screenshots", "TLS certificate provisioning and renewal are external", "Rate windows are node-wide, reset on restart and allow boundary bursts", "Timeouts bound HTTP work but do not prove a database mutation failed; clients must preserve retry keys or reload revisions", "No federation, remote Documents service or schema migration"]
+implementation_commit = "a97fca8fb13664af2842790ecae62640907573a4"
