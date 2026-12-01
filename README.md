@@ -110,6 +110,6 @@ and captures screenshots. This remains a local Linux product, not a network logi
 The next milestone is joining community nodes from separate machines. The
 [network plan](.arf/NETWORK.md) covers invite-based accounts, HTTPS access and
 saved desktop connections. `commonsctl node-identity` now exposes stable node
-and community IDs, persisted in schema 8. Remote identity/session support is implemented in the service; the network
-listener and desktop connections remain subsequent roadmap slices. The current
-client still uses local D-Bus. See [remote identity](applications/collaboration/REMOTE.md).
+and community IDs, persisted in schema 8. Remote sessions and an optional [HTTPS API](applications/collaboration/NETWORK.md)
+are implemented. The desktop still uses local D-Bus; saved remote connections
+remain slice 013. See [remote identity](applications/collaboration/REMOTE.md).

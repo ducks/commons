@@ -1,8 +1,8 @@
 # Remote identity foundation
 
 Slice 011 adds remote human principals, invitations and device sessions. The
-service still has no HTTP listener: the in-process Rust enrollment/session API
-is ready for the HTTPS adapter in slice 012. The desktop still uses local D-Bus.
+optional [HTTPS adapter](NETWORK.md) now exposes enrollment and authenticated
+operations. The desktop still uses local D-Bus until slice 013.
 
 ## Accounts and authorization
 
@@ -48,7 +48,7 @@ commonsctl issue-invite --target-principal PRINCIPAL_UUID > pairing.json
 ```
 
 Pairing cannot add grants or target local/system/bot/disabled identities. The
-network adapter will deliver redemption over TLS; there is intentionally no
+network adapter delivers redemption over TLS; there is intentionally no
 CLI argument that accepts bearer secrets or remote operations over local D-Bus.
 
 ```sh
@@ -114,4 +114,4 @@ retains the local identity/content regressions and transactional upgrade checks.
 
 Schema 8 upgrades transactionally to 9, retaining node IDs and existing bindings.
 Older service binaries reject schema 9. Roll back only with a matching database
-backup. No remote network, desktop connection UI or federation claim is implied.
+backup. Desktop connection UI and federation are not provided by the identity layer.

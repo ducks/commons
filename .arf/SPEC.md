@@ -496,3 +496,23 @@ pairing invites. Presence leases distinguish devices and aggregate by principal.
 See applications/collaboration/REMOTE.md for limits, retention, recovery and
 revocation semantics. Network transport and saved desktop connections remain
 012 and 013; no desktop or network enrollment flow is shipped by 011 alone.
+
+
+### Slice 012 implementation notes
+
+The service now optionally exposes versioned HTTPS operations through an
+in-process HTTP adapter and nginx TLS termination. Remote sessions invoke the
+same domain operations as local D-Bus callers. Strict Rust request/response types
+generate a checked OpenAPI 3.1 document; the network excludes root administration
+and caller/author overrides.
+
+Request/response size, pages, connections, concurrent requests, deadlines and
+node-wide request/enrollment rates are configurable. Durable change polling and
+idempotent send keys support recovery without a streaming transport. Runtime TLS
+certificate provisioning and renewal remain operator responsibilities.
+
+Real NixOS/nginx/PostgreSQL qualification covers the HTTP contract, remote
+chat/forum/settings, revocation, persistence, rejected spoofing, configured limits
+and uncertain-send retry. The existing local migration/content/permission/reboot
+suite also passes. The desktop still uses local D-Bus; saved connections and
+separate server/client VM qualification remain 013 and 014 respectively.

@@ -8,6 +8,8 @@ struct Args {
     chat: ChatConfig,
     #[command(flatten)]
     remote: RemoteConfig,
+    #[command(flatten)]
+    gateway: commons_collaboration::gateway::GatewayConfig,
     #[arg(long, env = "COMMONS_DATABASE_URL")]
     database_url: String,
     #[arg(long, default_value = "commons-members")]
@@ -40,6 +42,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     )
     .await?;
+    let listener = if let Some(address) = args.gateway.http_listen {
+        args.gateway.validate(&service)?;
+        Some(tokio::net::TcpListener::bind(address).await?)
+    } else {
+        None
+    };
+    let http_service = service.clone();
+    let mut http = Box::pin(async move {
+        match listener {
+            Some(listener) => {
+                commons_collaboration::gateway::serve(listener, http_service, args.gateway).await
+            }
+            None => std::future::pending::<std::io::Result<()>>().await,
+        }
+    });
     let connection = zbus::connection::Builder::system()?
         .name(BUS_NAME)?
         .serve_at(OBJECT_PATH, service)?
@@ -53,6 +70,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut database_task = database_task;
     loop {
         tokio::select! {
+            result = &mut http => {
+                result?;
+                return Err("HTTP listener stopped".into());
+            },
             result = tokio::signal::ctrl_c() => { result?; break; },
             _ = terminate.recv() => break,
             result = &mut database_task => {

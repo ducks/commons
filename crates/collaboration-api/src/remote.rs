@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct InviteGrant {
@@ -8,6 +9,7 @@ pub struct InviteGrant {
     pub role: String,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct InviteRequest {
@@ -16,6 +18,7 @@ pub struct InviteRequest {
 }
 
 // Credential-bearing responses intentionally do not implement Debug.
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize, Type)]
 pub struct Invitation {
     pub id: String,
@@ -25,6 +28,7 @@ pub struct Invitation {
     pub expires_at_ms: u64,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Enrollment {
@@ -34,6 +38,7 @@ pub struct Enrollment {
     pub device_label: String,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Serialize, Deserialize)]
 pub struct DeviceSession {
     pub principal_id: String,
@@ -42,6 +47,7 @@ pub struct DeviceSession {
     pub expires_at_ms: u64,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct InviteStatus {
     pub id: String,

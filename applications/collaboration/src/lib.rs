@@ -4,6 +4,7 @@ pub use chat::ChatConfig;
 mod cursor;
 mod delivery;
 mod forum;
+pub mod gateway;
 mod messages;
 mod remote;
 #[cfg(test)]
@@ -71,15 +72,16 @@ pub struct Config {
     pub remote: RemoteConfig,
 }
 
+#[derive(Clone)]
 pub struct Service {
-    client: Mutex<Client>,
+    client: std::sync::Arc<Mutex<Client>>,
     group: String,
     cursor_key: [u8; 32],
     max_page_size: u32,
     max_message_bytes: usize,
     delivery_key: Vec<u8>,
     chat_config: ChatConfig,
-    activity: Mutex<chat::Activity>,
+    activity: std::sync::Arc<Mutex<chat::Activity>>,
     max_event_batch: u32,
     remote_config: RemoteConfig,
 }
@@ -205,14 +207,14 @@ impl Service {
         cursor_key[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
         Ok((
             Self {
-                client: Mutex::new(client),
+                client: std::sync::Arc::new(Mutex::new(client)),
                 group,
                 cursor_key,
                 max_page_size,
                 max_message_bytes,
                 delivery_key,
                 chat_config,
-                activity: Mutex::new(Default::default()),
+                activity: Default::default(),
                 max_event_batch,
                 remote_config,
             },

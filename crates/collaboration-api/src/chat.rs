@@ -2,6 +2,7 @@ use crate::{Conversation, SendMessage};
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct SendChatMessage {
     pub message: SendMessage,
@@ -9,6 +10,7 @@ pub struct SendChatMessage {
     pub as_bot: bool,
     pub invocation_id: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ChatSummary {
     pub channel: Conversation,
@@ -19,11 +21,13 @@ pub struct ChatSummary {
     pub mention_count: u32,
     pub mentions_capped: bool,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ChatSummaryPage {
     pub items: Vec<ChatSummary>,
     pub next_cursor: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ChannelActivity {
     pub principal_id: String,
@@ -31,6 +35,7 @@ pub struct ChannelActivity {
     pub typing: bool,
     pub expires_in_ms: u64,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ActivityPage {
     pub items: Vec<ChannelActivity>,

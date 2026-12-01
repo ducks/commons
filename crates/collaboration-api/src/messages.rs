@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct MessageBase {
     pub id: String,
@@ -15,6 +16,7 @@ pub struct MessageBase {
 }
 
 /// Stable transport envelope; typed extensions are decoded separately.
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct MessageEnvelope {
     pub base: MessageBase,
@@ -23,17 +25,20 @@ pub struct MessageEnvelope {
     pub payload_json: String,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextContent {
     pub text: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BotContent {
     pub text: String,
     pub invocation_id: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SystemEvent {
@@ -135,6 +140,7 @@ impl MessageEnvelope {
     }
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct SendMessage {
     pub conversation_id: String,
@@ -142,22 +148,26 @@ pub struct SendMessage {
     pub text: String,
     pub reply_to: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct SendBotMessage {
     pub message: SendMessage,
     pub invocation_id: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct MessageQuery {
     pub conversation_id: String,
     pub cursor: String,
     pub limit: u32,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct MessagePage {
     pub items: Vec<MessageEnvelope>,
     pub next_cursor: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct EditMessage {
     pub message_id: String,

@@ -16,7 +16,7 @@ contract is [SPEC.md](SPEC.md). Slices 000 through 008 are complete.
 | 008 | Desktop client | 005, 006, 007 | Complete: packaged Tauri/Svelte chat, forum and settings with native two-user tests |
 | 010 | Node identity and network contract | 008 | Complete: persistent IDs and protocol boundaries |
 | 011 | Remote identity | 010 | Complete: invite enrollment, device sessions, shared authorization |
-| 012 | Network gateway | 011 | HTTPS operations and resumable updates |
+| 012 | Network gateway | 011 | Complete: authenticated HTTPS operations, bounded polling and TLS qualification |
 | 013 | Desktop connections | 012 | Add/join/switch nodes with isolated sessions |
 | 014 | Network qualification | 013 | Server plus two clients and interactive demo |
 | 009 | Alpha qualification | 014 | Backup/restore and release runbook |
@@ -28,7 +28,7 @@ acceptance criteria, checks and a fallback. A fallback is a recovery option,
 not permission to discard data or weaken access controls.
 
 000 through 008 are evidence from the existing repository, not work to redo.
-010 and 011 are complete. 012 (authenticated HTTPS gateway) is next.
+010 through 012 are complete. 013 (saved desktop connections) is next.
 
 For every completed slice:
 - Put validation evidence and implementation/merge commits in its ARF context.

@@ -32,3 +32,9 @@ desktop-vm-test:
 .PHONY: remote-identity-vm-test
 remote-identity-vm-test:
 	nix-build nix/remote-identity-test.nix -o result-remote-identity-test
+
+.PHONY: gateway-vm-test openapi
+openapi:
+	@commons_openapi_tmp=$$(mktemp); trap 'rm -f "$$commons_openapi_tmp"' EXIT; cargo run --quiet -p commons-collaboration --bin commons-openapi > "$$commons_openapi_tmp" && chmod 644 "$$commons_openapi_tmp" && mv "$$commons_openapi_tmp" applications/collaboration/api/openapi.json
+gateway-vm-test:
+	nix-build nix/gateway-test.nix -o result-gateway-test
