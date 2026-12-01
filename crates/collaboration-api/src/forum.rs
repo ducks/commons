@@ -2,6 +2,7 @@ use crate::{Conversation, MessageEnvelope};
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct OpenTopic {
     pub space_id: String,
@@ -9,6 +10,7 @@ pub struct OpenTopic {
     pub text: String,
     pub request_key: String,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ForumTopic {
     pub conversation: Conversation,
@@ -17,11 +19,13 @@ pub struct ForumTopic {
     pub first_message_id: String,
     pub last_position: u64,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct OpenedTopic {
     pub topic: ForumTopic,
     pub opening: MessageEnvelope,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ForumTopicQuery {
     pub space_id: String,
@@ -29,6 +33,7 @@ pub struct ForumTopicQuery {
     pub cursor: String,
     pub limit: u32,
 }
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ForumTopicPage {
     pub items: Vec<ForumTopic>,

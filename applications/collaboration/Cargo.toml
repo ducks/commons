@@ -5,11 +5,11 @@ edition = "2024"
 publish = false
 
 [dependencies]
-commons-collaboration-api = { path = "../../crates/collaboration-api" }
+commons-collaboration-api = { path = "../../crates/collaboration-api", features = ["network"] }
 clap = { version = "4", features = ["derive", "env"] }
 nix = { version = "0.30", features = ["user"] }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "net"] }
 tokio-postgres = "0.7"
 uuid = { version = "1", features = ["v4"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
@@ -17,3 +17,6 @@ serde = { version = "1", features = ["derive"] }
 hmac = "0.12"
 sha2 = "0.10"
 hex = "0.4"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "service"] }

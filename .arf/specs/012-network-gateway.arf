@@ -5,9 +5,14 @@ backup = "Keep local access working; restore a matching database backup for inco
 
 [context]
 id = "012-network-gateway"
-status = "pending"
+status = "complete"
 depends_on = ["011-remote-identity"]
 branch = "feat/network-gateway"
 spec = ".arf/NETWORK.md"
 acceptance = ["Discovery exposes only public IDs and implemented protocol capabilities", "Versioned operations cover chat, forum, settings and resumable delivery", "Each call authenticates session and current membership", "TLS, request/time/concurrency/rate limits and redacted errors are configured"]
 validation = ["Real HTTP and PostgreSQL integration tests", "TLS, oversized request, revocation and retry tests"]
+
+evidence = "Real NixOS/nginx/PostgreSQL HTTPS VM passed in 135.56s, including verified TLS, checked OpenAPI request/response schemas, two remote members, chat/forum/settings, membership/session revocation, restart persistence, spoofed/malformed/oversized requests, global rate limits, concurrency saturation, idle connection timeout and delayed-insert timeout followed by idempotent retry. Full local migration/content/permission/reboot regression passed in 606.45s. Workspace unit tests, Documents session-D-Bus integration, formatting, Clippy and Nix parsing passed. Desktop dependency resolution remains locked and unchanged."
+validation_logs = ["/tmp/commons-gateway-qualified.log", "/tmp/commons-gateway-final-checks.log"]
+vm_outputs = ["/nix/store/bwd3cisn66bynn69zi1pw732xcxm0vlj-vm-test-run-commons-https-gateway", "/nix/store/chv4dyz3d3wdfbgg3xhcycshzfzfns6a-vm-test-run-commons-remote-local-regression"]
+limitations = ["Desktop still uses local D-Bus; saved remote connections remain 013", "Separate server/client VM and native UI qualification remain 014; no UI changes or new screenshots", "TLS certificate provisioning and renewal are external", "Rate windows are node-wide, reset on restart and allow boundary bursts", "Timeouts bound HTTP work but do not prove a database mutation failed; clients must preserve retry keys or reload revisions", "No federation, remote Documents service or schema migration"]

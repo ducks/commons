@@ -1,8 +1,9 @@
 # Commons nodes and remote participation
 
-Accepted direction, 2026-11-29. This is a staged contract, not a claim that
-network access is implemented. Slices 010-011 persist identity and implement
-remote sessions internally; 012-014 deliver network participation. The existing desktop and service remain local until then.
+Accepted direction, 2026-11-29; implementation status updated 2026-11-30.
+Slices 010-011 persist identity and implement remote sessions. Slice 012 adds
+the optional authenticated HTTPS adapter. The desktop still uses local D-Bus;
+saved connections and multi-machine qualification remain 013-014.
 
 ## Product
 
@@ -158,8 +159,8 @@ lock waits requires an explicit fresh check before committing an operation.
 
 ### 011 implementation boundary
 
-Remote identity/session support is implemented behind the Rust service API and
-root-only local administration. There is still no network listener. The shared
+Slice 011 implemented remote identity/session support behind the Rust service API
+and root-only local administration. It shipped without a network listener. The shared
 operations use a private Local/Session caller context and a transport-neutral
 principal. Session digests identify device leases; activity aggregates valid
 leases by principal. Principal/session locks serialize revocation with accepted
@@ -168,5 +169,21 @@ operations, and commit checks reject absolute expiry after lock waits.
 Invitation and session resource limits are configurable in the daemon/NixOS
 module. Device pairing requires a root-issued invite for an existing remote
 human. Consumed-invite status supports recovery until record expiry. The first
-network adapter must still add TLS integration, error/status mapping, HTTP bounds
-and rate limits, and an OpenAPI contract. None are implied by this foundation.
+network adapter is implemented in slice 012 as described below.
+
+### 012 implementation boundary
+
+The optional in-process HTTP adapter exposes the four versioned routes above,
+with strict shared Rust wire types and a checked OpenAPI 3.1 document. The NixOS
+module terminates TLS through nginx and binds the upstream to loopback. Runtime
+certificate provisioning and renewal remain the operator's responsibility.
+
+Each operation uses the existing session and domain authorization path. The
+adapter bounds request/response size, pages, connections, concurrent requests,
+deadlines and node-wide request/enrollment rates. Fixed rate windows reset on
+restart; these are not per-user quotas. Timed-out writes require the original
+retry key or revision-aware reload because their outcome may be uncertain.
+
+See applications/collaboration/NETWORK.md for deployment and wire details.
+Desktop enrollment, saved credentials, identity pinning and connection isolation
+remain 013. Separate server/client VMs and native screenshots remain 014.

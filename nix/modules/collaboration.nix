@@ -99,6 +99,21 @@ in {
       type = lib.types.ints.between 0 1000; default = 20;
       description = "Maximum explicit scope grants on a new-member invitation.";
     };
+    network = {
+      enable = lib.mkEnableOption "the Commons HTTPS API through nginx";
+      hostName = lib.mkOption { type = lib.types.str; default = ""; description = "TLS hostname of this community node."; };
+      certificateFile = lib.mkOption { type = lib.types.nullOr lib.types.str; default = null; description = "Runtime PEM certificate path; managed outside the Nix store."; };
+      keyFile = lib.mkOption { type = lib.types.nullOr lib.types.str; default = null; description = "Runtime private-key path; never embed private keys in Nix expressions."; };
+      port = lib.mkOption { type = lib.types.port; default = 4891; description = "Loopback HTTP upstream port; only nginx exposes HTTPS."; };
+      maxRequestBytes = lib.mkOption { type = lib.types.ints.between 1024 67108864; default = 1048576; description = "Maximum uncompressed JSON request body."; };
+      maxResponseBytes = lib.mkOption { type = lib.types.ints.between 65536 67108864; default = 8388608; description = "Response budget; must fit twelve times maxMessageBytes plus 16384 bytes."; };
+      maxPageSize = lib.mkOption { type = lib.types.ints.between 1 1000; default = 100; description = "HTTP page cap, further bounded by service limits and response budget."; };
+      timeoutSeconds = lib.mkOption { type = lib.types.ints.between 1 120; default = 10; description = "Upstream header/read/operation deadline in seconds."; };
+      maxConnections = lib.mkOption { type = lib.types.ints.between 1 4096; default = 128; description = "Maximum accepted upstream connections; each serves one request."; };
+      maxConcurrentRequests = lib.mkOption { type = lib.types.ints.between 1 1024; default = 32; description = "Maximum active HTTP requests; excess requests get 503."; };
+      requestsPerMinute = lib.mkOption { type = lib.types.ints.between 1 1000000; default = 6000; description = "Node-wide fixed-window request limit, independent of proxy headers."; };
+      enrollmentsPerMinute = lib.mkOption { type = lib.types.ints.between 1 10000; default = 60; description = "Additional node-wide enrollment attempt limit."; };
+    };
     package = lib.mkOption {
       type = lib.types.package;
       default = import ../package.nix { inherit pkgs; application = "commons-collaboration"; };
@@ -107,6 +122,12 @@ in {
   };
   config = lib.mkIf cfg.enable {
     assertions = [{
+      assertion = !cfg.network.enable || (cfg.network.hostName != "" && cfg.network.certificateFile != null && cfg.network.keyFile != null);
+      message = "Commons HTTPS requires a hostname and runtime TLS certificate/key paths.";
+    } {
+      assertion = !cfg.network.enable || cfg.network.maxResponseBytes >= cfg.maxMessageBytes * 12 + 16384;
+      message = "Commons HTTP response budget must fit an escaped message plus metadata.";
+    } {
       assertion = cfg.typingTtlSeconds <= cfg.presenceTtlSeconds;
       message = "Commons typing TTL must not exceed presence TTL.";
     }];
@@ -132,15 +153,36 @@ in {
     services.dbus.enable = true;
     services.dbus.packages = [ integration policy ];
     environment.systemPackages = [ cfg.package ];
+    services.nginx = lib.mkIf cfg.network.enable {
+      enable = true;
+      virtualHosts.${cfg.network.hostName} = {
+        onlySSL = true;
+        sslCertificate = cfg.network.certificateFile;
+        sslCertificateKey = cfg.network.keyFile;
+        extraConfig = "access_log off; error_page 413 = @commons_body_too_large; client_max_body_size ${toString cfg.network.maxRequestBytes}; client_body_timeout ${toString cfg.network.timeoutSeconds}s; client_header_timeout ${toString cfg.network.timeoutSeconds}s;";
+        locations."@commons_body_too_large".extraConfig = ''
+          default_type application/json;
+          add_header Cache-Control no-store always;
+          add_header X-Content-Type-Options nosniff always;
+          return 413 '{"code":"payload_too_large","message":"request exceeds configured limit"}';
+        '';
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:${toString cfg.network.port}";
+          extraConfig = "proxy_request_buffering off; proxy_buffering off; proxy_read_timeout ${toString (cfg.network.timeoutSeconds + 5)}s; proxy_send_timeout ${toString (cfg.network.timeoutSeconds + 5)}s;";
+        };
+      };
+    };
+    networking.firewall.allowedTCPPorts = lib.optionals cfg.network.enable [ 443 ];
     systemd.services.commons-collaboration = {
       description = "Commons Collaboration";
+      wantedBy = lib.optional cfg.network.enable "multi-user.target";
       requires = [ "postgresql.service" ];
       after = [ "postgresql.service" ];
       environment.COMMONS_DATABASE_URL = "host=/run/postgresql user=commons-collaboration dbname=commons-collaboration";
       serviceConfig = {
         Type = "dbus";
         BusName = "org.commons.Collaboration";
-        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes} --max-event-batch ${toString cfg.maxEventBatch} --retained-events ${toString cfg.retainedEvents} --wakeup-interval-seconds ${toString cfg.wakeupIntervalSeconds} --max-mentions ${toString cfg.maxMentions} --max-summary-count ${toString cfg.maxSummaryCount} --max-activity-entries ${toString cfg.maxActivityEntries} --presence-ttl-seconds ${toString cfg.presenceTtlSeconds} --typing-ttl-seconds ${toString cfg.typingTtlSeconds} --invite-ttl-seconds ${toString cfg.inviteTtlSeconds} --session-ttl-seconds ${toString cfg.sessionTtlSeconds} --max-invites ${toString cfg.maxInvites} --max-sessions-per-principal ${toString cfg.maxSessionsPerPrincipal} --max-invite-grants ${toString cfg.maxInviteGrants} ${lib.optionalString (!cfg.activityEnabled) "--disable-activity"}";
+        ExecStart = "${cfg.package}/bin/commons-collaboration --max-page-size ${toString cfg.maxPageSize} --max-message-bytes ${toString cfg.maxMessageBytes} --max-event-batch ${toString cfg.maxEventBatch} --retained-events ${toString cfg.retainedEvents} --wakeup-interval-seconds ${toString cfg.wakeupIntervalSeconds} --max-mentions ${toString cfg.maxMentions} --max-summary-count ${toString cfg.maxSummaryCount} --max-activity-entries ${toString cfg.maxActivityEntries} --presence-ttl-seconds ${toString cfg.presenceTtlSeconds} --typing-ttl-seconds ${toString cfg.typingTtlSeconds} --invite-ttl-seconds ${toString cfg.inviteTtlSeconds} --session-ttl-seconds ${toString cfg.sessionTtlSeconds} --max-invites ${toString cfg.maxInvites} --max-sessions-per-principal ${toString cfg.maxSessionsPerPrincipal} --max-invite-grants ${toString cfg.maxInviteGrants} ${lib.optionalString cfg.network.enable "--http-listen 127.0.0.1:${toString cfg.network.port} --http-max-request-bytes ${toString cfg.network.maxRequestBytes} --http-max-response-bytes ${toString cfg.network.maxResponseBytes} --http-max-page-size ${toString cfg.network.maxPageSize} --http-timeout-seconds ${toString cfg.network.timeoutSeconds} --http-max-connections ${toString cfg.network.maxConnections} --http-max-concurrent-requests ${toString cfg.network.maxConcurrentRequests} --http-requests-per-minute ${toString cfg.network.requestsPerMinute} --http-enrollments-per-minute ${toString cfg.network.enrollmentsPerMinute}"} ${lib.optionalString (!cfg.activityEnabled) "--disable-activity"}";
         User = "commons-collaboration";
         Group = "commons-collaboration";
         UMask = "0077";
@@ -151,7 +193,7 @@ in {
         ProtectHome = true;
         PrivateTmp = true;
         PrivateDevices = true;
-        RestrictAddressFamilies = [ "AF_UNIX" ];
+        RestrictAddressFamilies = [ "AF_UNIX" ] ++ lib.optionals cfg.network.enable [ "AF_INET" "AF_INET6" ];
         CapabilityBoundingSet = "";
       };
     };

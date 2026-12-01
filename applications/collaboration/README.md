@@ -123,6 +123,6 @@ backup when upgrading; schema 7 binaries reject schema 8 databases.
 
 One community per installation is the initial network model. These IDs prepare
 that boundary; they do not enable remote access. Remote accounts and invitations are now implemented internally (see [REMOTE.md](REMOTE.md));
-there is still no HTTP listener. See ../../.arf/NETWORK.md for the staged contract.
+the optional [HTTPS adapter](NETWORK.md) now provides direct network access. See ../../.arf/NETWORK.md for the staged contract.
 Do not run an independent writable clone of a restored database under the same
 identity. IDs are not authentication credentials or signing keys.

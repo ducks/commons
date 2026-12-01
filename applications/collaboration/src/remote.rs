@@ -61,7 +61,7 @@ fn capacity() -> AccessError {
 // The credential is reduced to a digest; this handle is not an authorization
 // cache. Every operation revalidates its session and principal in the database.
 pub struct RemoteClient<'a> {
-    service: &'a Service,
+    pub(super) service: &'a Service,
     pub(super) caller: Caller,
 }
 impl RemoteClient<'_> {

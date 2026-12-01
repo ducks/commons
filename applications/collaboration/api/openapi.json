@@ -1,0 +1,2178 @@
+{
+  "components": {
+    "schemas": {
+      "ActivityPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelActivity"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "Change": {
+        "description": "References only: fetch current content through authorized resource methods.",
+        "properties": {
+          "conversation_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "scope_id": {
+            "type": "string"
+          },
+          "sequence": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sequence",
+          "kind",
+          "scope_id",
+          "conversation_id",
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "ChangePage": {
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "cursor",
+          "has_more"
+        ],
+        "type": "object"
+      },
+      "ChannelActivity": {
+        "properties": {
+          "expires_in_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "principal_id": {
+            "type": "string"
+          },
+          "typing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "principal_id",
+          "kind",
+          "typing",
+          "expires_in_ms"
+        ],
+        "type": "object"
+      },
+      "ChatSummary": {
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/Conversation"
+          },
+          "last_position": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mention_count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mentions_capped": {
+            "type": "boolean"
+          },
+          "read_position": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread_capped": {
+            "type": "boolean"
+          },
+          "unread_count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "last_position",
+          "read_position",
+          "unread_count",
+          "unread_capped",
+          "mention_count",
+          "mentions_capped"
+        ],
+        "type": "object"
+      },
+      "ChatSummaryPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChatSummary"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "Conversation": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "scope_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "scope_id",
+          "title",
+          "role"
+        ],
+        "type": "object"
+      },
+      "ConversationPreferences": {
+        "properties": {
+          "conversation_id": {
+            "type": "string"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "revision",
+          "muted"
+        ],
+        "type": "object"
+      },
+      "DeviceSession": {
+        "properties": {
+          "expires_at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "principal_id": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "principal_id",
+          "session_id",
+          "secret",
+          "expires_at_ms"
+        ],
+        "type": "object"
+      },
+      "Enrollment": {
+        "additionalProperties": false,
+        "properties": {
+          "community_id": {
+            "type": "string"
+          },
+          "device_label": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "community_id",
+          "secret",
+          "device_label"
+        ],
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "unauthenticated",
+          "access_denied",
+          "invalid_input",
+          "invalid_cursor",
+          "conflict",
+          "topic_closed",
+          "resync_required",
+          "capacity_exceeded",
+          "unavailable",
+          "rate_limited",
+          "payload_too_large",
+          "response_too_large",
+          "timeout",
+          "not_found",
+          "method_not_allowed",
+          "unsupported_media_type"
+        ],
+        "type": "string"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ForumTopic": {
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "conversation": {
+            "$ref": "#/components/schemas/Conversation"
+          },
+          "first_message_id": {
+            "type": "string"
+          },
+          "last_position": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation",
+          "closed",
+          "revision",
+          "first_message_id",
+          "last_position"
+        ],
+        "type": "object"
+      },
+      "ForumTopicPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForumTopic"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "Limits": {
+        "properties": {
+          "enrollments_per_minute": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_concurrent_requests": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_connections": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_event_batch": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_message_bytes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_message_page_size": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_page_size": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_request_bytes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_response_bytes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "request_timeout_seconds": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "requests_per_minute": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_request_bytes",
+          "max_response_bytes",
+          "max_page_size",
+          "max_message_page_size",
+          "max_event_batch",
+          "max_message_bytes",
+          "request_timeout_seconds",
+          "max_connections",
+          "max_concurrent_requests",
+          "requests_per_minute",
+          "enrollments_per_minute"
+        ],
+        "type": "object"
+      },
+      "MessageBase": {
+        "properties": {
+          "author_id": {
+            "type": "string"
+          },
+          "conversation_id": {
+            "type": "string"
+          },
+          "created_at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reply_to": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "updated_at_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "author_id",
+          "position",
+          "revision",
+          "reply_to",
+          "created_at_ms",
+          "updated_at_ms",
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "MessageEnvelope": {
+        "description": "Stable transport envelope; typed extensions are decoded separately.",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/MessageBase"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "payload_json": {
+            "type": "string"
+          },
+          "payload_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "base",
+          "kind",
+          "payload_version",
+          "payload_json"
+        ],
+        "type": "object"
+      },
+      "MessagePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageEnvelope"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "NodeDiscovery": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "community_id": {
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "protocol_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "node_id",
+          "community_id",
+          "protocol_version",
+          "capabilities",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "NotificationDecision": {
+        "properties": {
+          "message_id": {
+            "type": "string"
+          },
+          "notify": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "notify",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "NotificationSummary": {
+        "properties": {
+          "attention_capped": {
+            "type": "boolean"
+          },
+          "attention_count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "conversation_id": {
+            "type": "string"
+          },
+          "mention_count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "mentions_capped": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "notification_level": {
+            "type": "string"
+          },
+          "unread_capped": {
+            "type": "boolean"
+          },
+          "unread_count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "notification_level",
+          "muted",
+          "unread_count",
+          "unread_capped",
+          "mention_count",
+          "mentions_capped",
+          "attention_count",
+          "attention_capped"
+        ],
+        "type": "object"
+      },
+      "OpenedTopic": {
+        "properties": {
+          "opening": {
+            "$ref": "#/components/schemas/MessageEnvelope"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/ForumTopic"
+          }
+        },
+        "required": [
+          "topic",
+          "opening"
+        ],
+        "type": "object"
+      },
+      "Operation": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "whoami",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "settings",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "options",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "profile",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "avatar": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "op": {
+                "const": "save_profile",
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "op",
+              "revision",
+              "name",
+              "avatar"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "level": {
+                "type": "string"
+              },
+              "op": {
+                "const": "save_preferences",
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "theme": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "revision",
+              "timezone",
+              "theme",
+              "level"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cursor": {
+                "type": "string"
+              },
+              "limit": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "op": {
+                "const": "chats",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "cursor",
+              "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cursor": {
+                "type": "string"
+              },
+              "limit": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "op": {
+                "const": "spaces",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "cursor",
+              "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cursor": {
+                "type": "string"
+              },
+              "limit": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "op": {
+                "const": "topics",
+                "type": "string"
+              },
+              "space": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "space",
+              "state",
+              "cursor",
+              "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "conversation",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "topic",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cursor": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "limit": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "op": {
+                "const": "messages",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "cursor",
+              "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "message",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "chat": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "mentions": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "op": {
+                "const": "send",
+                "type": "string"
+              },
+              "reply": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "key",
+              "text",
+              "reply",
+              "chat",
+              "mentions"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "op": {
+                "const": "open_topic",
+                "type": "string"
+              },
+              "space": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "space",
+              "title",
+              "text",
+              "key"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "edit",
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "revision",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "hide",
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "revision"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "closed": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "close",
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "revision",
+              "closed"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "rename_topic",
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "revision",
+              "title"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "read_position",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "read",
+                "type": "string"
+              },
+              "position": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "position"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "muted": {
+                "type": "boolean"
+              },
+              "op": {
+                "const": "mute",
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "revision",
+              "muted"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "conversation_preferences",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "notifications",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "should_notify",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cursor": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "limit": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "op": {
+                "const": "activity",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "cursor",
+              "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "presence",
+                "type": "string"
+              },
+              "present": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "present"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "typing",
+                "type": "string"
+              },
+              "typing": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "typing"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "begin",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cursor": {
+                "type": "string"
+              },
+              "limit": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "op": {
+                "const": "changes",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "cursor",
+              "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "create_channel",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "title"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "op": {
+                "const": "create_space",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "title"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "set_member",
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "scope",
+              "id",
+              "role"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "OperationResponse": {
+        "oneOf": [
+          {
+            "properties": {
+              "op": {
+                "const": "whoami",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/Profile"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "settings",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/UserSettings"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "options",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/SettingsOptions"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "profile",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/Profile"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "save_profile",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/UserSettings"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "save_preferences",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/UserSettings"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "chats",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ChatSummaryPage"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "spaces",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ScopePage"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "topics",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ForumTopicPage"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "conversation",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/Conversation"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "topic",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ForumTopic"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "messages",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/MessagePage"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "message",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/MessageEnvelope"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "send",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/MessageEnvelope"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "open_topic",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/OpenedTopic"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "edit",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/MessageEnvelope"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "hide",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/MessageEnvelope"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "close",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ForumTopic"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "rename_topic",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ForumTopic"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "read_position",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ReadPosition"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "read",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ReadPosition"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "mute",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ConversationPreferences"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "conversation_preferences",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ConversationPreferences"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "notifications",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/NotificationSummary"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "should_notify",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/NotificationDecision"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "activity",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ActivityPage"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "presence",
+                "type": "string"
+              },
+              "result": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "typing",
+                "type": "string"
+              },
+              "result": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "begin",
+                "type": "string"
+              },
+              "result": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "changes",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/ChangePage"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "create_channel",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/Scope"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "create_space",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/Scope"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "set_member",
+                "type": "string"
+              },
+              "result": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Profile": {
+        "properties": {
+          "avatar": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "principal_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "principal_id",
+          "kind",
+          "display_name",
+          "avatar"
+        ],
+        "type": "object"
+      },
+      "ReadPosition": {
+        "properties": {
+          "conversation_id": {
+            "type": "string"
+          },
+          "position": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "position"
+        ],
+        "type": "object"
+      },
+      "Scope": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "role"
+        ],
+        "type": "object"
+      },
+      "ScopePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Scope"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "SettingsOptions": {
+        "properties": {
+          "avatars": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notification_levels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "avatars",
+          "themes",
+          "notification_levels"
+        ],
+        "type": "object"
+      },
+      "UserSettings": {
+        "properties": {
+          "notification_level": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile",
+          "revision",
+          "timezone",
+          "theme",
+          "notification_level"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerSession": {
+        "description": "Opaque device session returned by enrollment. Never put it in a URL.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Direct native-client access. No cookies, browser origins, query parameters, or cross-node federation. Responses are no-store. Limits are advertised by node discovery. A timeout may follow a committed mutation; retry sends with the same request key.",
+    "title": "Commons node API",
+    "version": "20261130"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/enroll": {
+      "post": {
+        "operationId": "enrollDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enrollment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSession"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Redacted error; transport parser failures may close the connection"
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/node": {
+      "get": {
+        "operationId": "discoverNode",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeDiscovery"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Redacted error; transport parser failures may close the connection"
+          }
+        },
+        "security": []
+      }
+    },
+    "/v1/operations": {
+      "post": {
+        "operationId": "communityOperation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Operation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResponse"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Redacted error; transport parser failures may close the connection"
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      }
+    },
+    "/v1/session": {
+      "delete": {
+        "operationId": "revokeCurrentDevice",
+        "responses": {
+          "204": {
+            "description": "Session revoked"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Redacted error; transport parser failures may close the connection"
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://commons.example"
+    }
+  ]
+}

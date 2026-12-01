@@ -1,3 +1,5 @@
+#[cfg(feature = "network")]
+pub mod network;
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
 mod remote;
@@ -16,6 +18,7 @@ pub use messages::*;
 pub const BUS_NAME: &str = "org.commons.Collaboration";
 pub const OBJECT_PATH: &str = "/org/commons/Collaboration";
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type, PartialEq, Eq)]
 pub struct NodeIdentity {
     pub node_id: String,
@@ -37,6 +40,7 @@ pub enum AccessError {
     Unavailable(String),
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct Scope {
     pub id: String,
@@ -45,6 +49,7 @@ pub struct Scope {
     pub role: String,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct Conversation {
     pub id: String,
@@ -54,6 +59,7 @@ pub struct Conversation {
     pub role: String,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ConversationQuery {
     pub kind: String,
@@ -62,18 +68,21 @@ pub struct ConversationQuery {
     pub limit: u32,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ScopePage {
     pub items: Vec<Scope>,
     pub next_cursor: String,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct ConversationPage {
     pub items: Vec<Conversation>,
     pub next_cursor: String,
 }
 
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
 #[derive(Debug, Serialize, Deserialize, Type)]
 pub struct CurrentUser {
     pub principal_id: String,
