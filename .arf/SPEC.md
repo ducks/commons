@@ -514,8 +514,9 @@ certificate provisioning and renewal remain operator responsibilities.
 Real NixOS/nginx/PostgreSQL qualification covers the HTTP contract, remote
 chat/forum/settings, revocation, persistence, rejected spoofing, configured limits
 and uncertain-send retry. The existing local migration/content/permission/reboot
-suite also passes. The desktop still uses local D-Bus; saved connections and
-separate server/client VM qualification remain 013 and 014 respectively.
+suite also passes. At completion of 012, the desktop still used local D-Bus;
+saved connections and separate server/client VM qualification were reserved for
+013 and 014 respectively.
 
 
 ### Slice 013 implementation notes

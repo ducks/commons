@@ -109,7 +109,8 @@ connections with two HTTPS nodes, a native desktop and Linux Secret Service.
 
 ## Network direction
 
-The next milestone is joining community nodes from separate machines. The
+The next milestone is broader two-participant network qualification and an
+interactive demo. The
 [network plan](.arf/NETWORK.md) covers invite-based accounts, HTTPS access and
 saved desktop connections. `commonsctl node-identity` now exposes stable node
 and community IDs, persisted in schema 8. Remote sessions and an optional [HTTPS API](applications/collaboration/NETWORK.md)

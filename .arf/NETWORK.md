@@ -1,6 +1,6 @@
 # Commons nodes and remote participation
 
-Accepted direction, 2026-11-29; implementation status updated 2026-11-30.
+Accepted direction, 2026-11-29; implementation status updated 2026-12-03.
 Slices 010-011 persist identity and implement remote sessions. Slice 012 adds
 the optional authenticated HTTPS adapter. Slice 013 adds saved desktop
 connections alongside local D-Bus; broader multi-client qualification remains 014.
@@ -186,7 +186,8 @@ retry key or revision-aware reload because their outcome may be uncertain.
 
 See applications/collaboration/NETWORK.md for deployment and wire details.
 Desktop enrollment, saved credentials, identity pinning and connection isolation
-remain 013. Separate server/client VMs and native screenshots remain 014.
+were reserved for 013, described below. Broader two-participant network
+qualification and the interactive demo remain 014.
 
 
 ### 013 implementation boundary
