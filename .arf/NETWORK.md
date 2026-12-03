@@ -1,9 +1,9 @@
 # Commons nodes and remote participation
 
-Accepted direction, 2026-11-29; implementation status updated 2026-11-30.
+Accepted direction, 2026-11-29; implementation status updated 2026-12-03.
 Slices 010-011 persist identity and implement remote sessions. Slice 012 adds
-the optional authenticated HTTPS adapter. The desktop still uses local D-Bus;
-saved connections and multi-machine qualification remain 013-014.
+the optional authenticated HTTPS adapter. Slice 013 adds saved desktop
+connections alongside local D-Bus; broader multi-client qualification remains 014.
 
 ## Product
 
@@ -186,4 +186,33 @@ retry key or revision-aware reload because their outcome may be uncertain.
 
 See applications/collaboration/NETWORK.md for deployment and wire details.
 Desktop enrollment, saved credentials, identity pinning and connection isolation
-remain 013. Separate server/client VMs and native screenshots remain 014.
+were reserved for 013, described below. Broader two-participant network
+qualification and the interactive demo remain 014.
+
+
+### 013 implementation boundary
+
+The native host owns verified HTTPS calls, identity pinning, invitation redemption,
+and device credentials. The webview receives only connection metadata and typed
+operation results. Origins have no paths, query parameters, fragments or embedded
+credentials; redirects are rejected. First-join inspection must be accepted, and
+subsequent calls verify the same node/community before sending the session.
+
+Separate keyed workspaces retain per-node/community/principal drafts, cursors,
+retry keys, profiles and activity. Switching keeps background catch-up isolated;
+removal destroys the affected workspace and discards its outstanding results.
+This uses independent component lifetimes rather than reassigning one global
+active transport. Inactive workspaces stop refreshing presence/typing leases.
+
+Linux Secret Service stores credentials in an unlocked default collection using
+an encrypted D-Bus session. Session-only enrollment is an explicit alternative.
+Non-secret metadata records pending keyring writes/removals before the external
+action. A locked keyring blocks completion of removal and leaves a visible retry
+entry. Offline removal reports unconfirmed remote revocation. No browser storage,
+content cache, shared global retry state or automatic cross-origin redirects.
+
+The client currently supports one connection per community, at most 16, with
+5-second connect and 20-second HTTP deadlines and an 8-MiB response cap. Polling
+is bounded and backs off one minute on rate rejection. Drafts/cursors/retry keys
+remain in memory and are lost on process exit. The broader 014 two-participant
+network/reboot suite and interactive demo are separate acceptance work.

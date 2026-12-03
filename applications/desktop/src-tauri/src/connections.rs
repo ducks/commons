@@ -1,0 +1,663 @@
+use crate::bridge::{Failure, Request};
+use commons_collaboration_api::{DeviceSession, Enrollment, network::*};
+use reqwest::{Client, Method, Url};
+use secret_service::{EncryptionType, SecretService};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+use tokio::sync::Mutex;
+
+fn fail(code: &'static str, message: &str) -> Failure {
+    Failure {
+        code,
+        message: message.into(),
+    }
+}
+fn unavailable() -> Failure {
+    fail(
+        "Unavailable",
+        "Could not reach this community over verified HTTPS. Check its address, certificate and network connection.",
+    )
+}
+fn storage() -> Failure {
+    fail(
+        "CredentialStorage",
+        "Unlock your Linux keyring and try again, or explicitly choose session-only enrollment.",
+    )
+}
+fn metadata() -> Failure {
+    fail(
+        "ConnectionStorage",
+        "Could not read or save connection metadata.",
+    )
+}
+fn identity() -> Failure {
+    fail(
+        "IdentityMismatch",
+        "This address no longer identifies the accepted node and community. No credential was sent.",
+    )
+}
+const BODY_LIMIT: usize = 8 * 1024 * 1024;
+const MAX_CONNECTIONS: usize = 16;
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConnectionInfo {
+    pub id: String,
+    pub origin: String,
+    pub node_id: String,
+    pub community_id: String,
+    pub principal_id: String,
+    pub remembered: bool,
+    #[serde(default)]
+    pub storage_pending: bool,
+    pub removing: bool,
+}
+#[derive(Serialize)]
+pub struct JoinResult {
+    pub connection: ConnectionInfo,
+    pub warning: String,
+}
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Command {
+    List {},
+    Inspect {
+        address: String,
+    },
+    Join {
+        address: String,
+        node_id: String,
+        community_id: String,
+        invite: String,
+        device_label: String,
+        remember: bool,
+    },
+    Save {
+        id: String,
+    },
+    Remove {
+        id: String,
+    },
+}
+struct Remote {
+    info: ConnectionInfo,
+    secret: Mutex<Option<String>>,
+    removed: Arc<AtomicBool>,
+}
+pub struct Connections {
+    path: PathBuf,
+    client: Client,
+    entries: Mutex<BTreeMap<String, Arc<Remote>>>,
+    administration: Mutex<()>,
+}
+pub fn origin(address: &str) -> Result<String, Failure> {
+    let url = Url::parse(address)
+        .map_err(|_| fail("InvalidInput", "Enter a full HTTPS community address."))?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.path() != "/"
+    {
+        return Err(fail(
+            "InvalidInput",
+            "Use an HTTPS origin without a path, credentials, query or fragment.",
+        ));
+    }
+    Ok(url.origin().ascii_serialization())
+}
+fn client() -> Result<Client, Failure> {
+    Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(20))
+        .no_proxy()
+        .build()
+        .map_err(|_| unavailable())
+}
+fn attributes(id: &str) -> HashMap<&str, &str> {
+    HashMap::from([("application", "org.commons.Desktop"), ("connection", id)])
+}
+async fn keyring(action: &str, id: &str, secret: Option<&str>) -> Result<Option<String>, Failure> {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let service = SecretService::connect(EncryptionType::Dh)
+            .await
+            .map_err(|_| storage())?;
+        let collection = service
+            .get_default_collection()
+            .await
+            .map_err(|_| storage())?;
+        collection.ensure_unlocked().await.map_err(|_| storage())?;
+        if action == "check" {
+            return Ok(None);
+        }
+        if action == "save" {
+            collection
+                .create_item(
+                    "Commons community session",
+                    attributes(id),
+                    secret.ok_or_else(storage)?.as_bytes(),
+                    true,
+                    "text/plain",
+                )
+                .await
+                .map_err(|_| storage())?;
+            return Ok(None);
+        }
+        let items = collection
+            .search_items(attributes(id))
+            .await
+            .map_err(|_| storage())?;
+        if action == "delete" {
+            for item in items {
+                item.delete().await.map_err(|_| storage())?;
+            }
+            return Ok(None);
+        }
+        if items.len() != 1 {
+            return Err(storage());
+        }
+        let bytes = items[0].get_secret().await.map_err(|_| storage())?;
+        String::from_utf8(bytes).map(Some).map_err(|_| storage())
+    })
+    .await
+    .map_err(|_| storage())?
+}
+impl Connections {
+    pub fn new(path: PathBuf) -> Result<Self, Failure> {
+        Self::with_client(path, client()?)
+    }
+    fn with_client(path: PathBuf, client: Client) -> Result<Self, Failure> {
+        let infos: Vec<ConnectionInfo> = match std::fs::read(&path) {
+            Ok(bytes) if bytes.len() <= 65536 => {
+                serde_json::from_slice(&bytes).map_err(|_| metadata())?
+            }
+            Ok(_) => return Err(metadata()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
+            Err(_) => return Err(metadata()),
+        };
+        if infos.len() > MAX_CONNECTIONS {
+            return Err(metadata());
+        }
+        let mut entries = BTreeMap::new();
+        for info in infos {
+            if origin(&info.origin)? != info.origin
+                || info.id
+                    != format!(
+                        "{}:{}:{}",
+                        info.node_id, info.community_id, info.principal_id
+                    )
+                || !(info.remembered || info.storage_pending)
+            {
+                return Err(metadata());
+            }
+            let id = info.id.clone();
+            let removed = Arc::new(AtomicBool::new(info.removing));
+            if entries
+                .insert(
+                    id,
+                    Arc::new(Remote {
+                        info,
+                        secret: Mutex::new(None),
+                        removed,
+                    }),
+                )
+                .is_some()
+            {
+                return Err(metadata());
+            }
+        }
+        Ok(Self {
+            path,
+            client,
+            entries: Mutex::new(entries),
+            administration: Mutex::new(()),
+        })
+    }
+    async fn persist(&self) -> Result<(), Failure> {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let entries = self.entries.lock().await;
+        let infos: Vec<_> = entries
+            .values()
+            .filter(|entry| entry.info.remembered || entry.info.storage_pending)
+            .map(|entry| &entry.info)
+            .collect();
+        let bytes = serde_json::to_vec(&infos).map_err(|_| metadata())?;
+        let parent = self.path.parent().ok_or_else(metadata)?;
+        std::fs::create_dir_all(parent).map_err(|_| metadata())?;
+        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
+            .map_err(|_| metadata())?;
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| metadata())?
+            .as_nanos();
+        let temporary = self.path.with_extension(format!("{nonce}.tmp"));
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temporary)
+            .map_err(|_| metadata())?;
+        let result = (|| {
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            std::fs::rename(&temporary, &self.path)?;
+            std::fs::File::open(parent)?.sync_all()
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(&temporary);
+        }
+        result.map_err(|_| metadata())
+    }
+    async fn exchange(
+        &self,
+        origin: &str,
+        method: Method,
+        path: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> Result<Value, Failure> {
+        let mut request = self.client.request(method, format!("{origin}{path}"));
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        let mut response = request.send().await.map_err(|_| unavailable())?;
+        let status = response.status();
+        if status.is_redirection() {
+            return Err(fail(
+                "Redirect",
+                "Community redirects are not followed. Use the final HTTPS address and inspect its identity.",
+            ));
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| unavailable())? {
+            if bytes.len() + chunk.len() > BODY_LIMIT {
+                return Err(fail(
+                    "InvalidResponse",
+                    "Community response exceeds the desktop limit.",
+                ));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        if status.as_u16() == 204 {
+            return Ok(Value::Null);
+        }
+        if !status.is_success() {
+            let code = match status.as_u16() {
+                401 => "Unauthenticated",
+                403 => "AccessDenied",
+                409 => match serde_json::from_slice::<ErrorResponse>(&bytes).map(|e| e.code) {
+                    Ok(ErrorCode::ResyncRequired) => "ResyncRequired",
+                    Ok(ErrorCode::TopicClosed) => "TopicClosed",
+                    _ => "Conflict",
+                },
+                429 => "RateLimited",
+                504 => "Unavailable",
+                400 => "InvalidInput",
+                _ => "Unavailable",
+            };
+            return Err(fail(
+                code,
+                "The community could not accept this request. Reconnect or reload before retrying; preserve keys for uncertain sends.",
+            ));
+        }
+        serde_json::from_slice(&bytes)
+            .map_err(|_| fail("InvalidResponse", "Invalid community response."))
+    }
+    async fn discovery(&self, address: &str) -> Result<NodeDiscovery, Failure> {
+        let value = self
+            .exchange(address, Method::GET, "/v1/node", None, None)
+            .await?;
+        let node: NodeDiscovery = serde_json::from_value(value)
+            .map_err(|_| fail("InvalidResponse", "Invalid node discovery."))?;
+        if node.protocol_version != PROTOCOL_VERSION {
+            return Err(fail(
+                "ProtocolMismatch",
+                "This community uses an unsupported protocol version.",
+            ));
+        }
+        if node.node_id.len() != 36
+            || node.community_id.len() != 36
+            || node.limits.max_page_size == 0
+            || node.limits.max_message_page_size == 0
+            || node.limits.max_event_batch == 0
+        {
+            return Err(fail("InvalidResponse", "Invalid node identity or limits."));
+        }
+        Ok(node)
+    }
+    async fn verify(&self, info: &ConnectionInfo) -> Result<(), Failure> {
+        let node = self.discovery(&info.origin).await?;
+        if node.node_id != info.node_id || node.community_id != info.community_id {
+            return Err(identity());
+        }
+        Ok(())
+    }
+    async fn remote(&self, id: &str) -> Result<Arc<Remote>, Failure> {
+        self.entries
+            .lock()
+            .await
+            .get(id)
+            .cloned()
+            .ok_or_else(|| fail("Unauthenticated", "Community connection was removed."))
+    }
+    async fn token(&self, remote: &Remote) -> Result<String, Failure> {
+        let mut secret = remote.secret.lock().await;
+        if secret.is_none() && (remote.info.remembered || remote.info.storage_pending) {
+            *secret = keyring("load", &remote.info.id, None).await?;
+        }
+        secret.clone().ok_or_else(|| fail("Unauthenticated", "This session is no longer available. Ask an administrator for a new pairing invitation."))
+    }
+    pub async fn operation(&self, id: &str, request: Request) -> Result<Value, Failure> {
+        let remote = self.remote(id).await?;
+        if remote.removed.load(Ordering::SeqCst) {
+            return Err(fail("Unauthenticated", "Connection removal is pending."));
+        }
+        self.verify(&remote.info).await?;
+        let token = self.token(&remote).await?;
+        let mut body = serde_json::to_value(request).map_err(|_| metadata())?;
+        let op = body["op"].as_str().unwrap_or_default().to_owned();
+        if matches!(
+            op.as_str(),
+            "chats" | "spaces" | "topics" | "messages" | "activity" | "changes"
+        ) {
+            body["limit"] = 1.into();
+        }
+        if op == "topics" {
+            body["state"] = "".into();
+        }
+        let typed: Operation = serde_json::from_value(body)
+            .map_err(|_| fail("InvalidInput", "Unsupported operation."))?;
+        let body = serde_json::to_value(typed).map_err(|_| metadata())?;
+        let response = self
+            .exchange(
+                &remote.info.origin,
+                Method::POST,
+                "/v1/operations",
+                Some(&token),
+                Some(body),
+            )
+            .await?;
+        let _: OperationResponse = serde_json::from_value(response.clone())
+            .map_err(|_| fail("InvalidResponse", "Invalid operation response."))?;
+        if response["op"] != op || remote.removed.load(Ordering::SeqCst) {
+            return Err(fail(
+                "Unauthenticated",
+                "Connection changed while the request was running.",
+            ));
+        }
+        if op == "settings"
+            && response["result"]["profile"]["principal_id"] != remote.info.principal_id
+        {
+            return Err(fail(
+                "IdentityMismatch",
+                "Session principal differs from this connection.",
+            ));
+        }
+        Ok(response["result"].clone())
+    }
+    async fn save(&self, id: &str) -> Result<(), Failure> {
+        let remote = self.remote(id).await?;
+        if remote.removed.load(Ordering::SeqCst) {
+            return Err(fail(
+                "Unauthenticated",
+                "Finish removing this connection first.",
+            ));
+        }
+        let secret = self.token(&remote).await?;
+        let mut info = remote.info.clone();
+        info.storage_pending = true;
+        // Persist intent first: a cancelled keyring reply may still have stored the item.
+        self.entries.lock().await.insert(
+            id.into(),
+            Arc::new(Remote {
+                info: info.clone(),
+                secret: Mutex::new(Some(secret.clone())),
+                removed: remote.removed.clone(),
+            }),
+        );
+        self.persist().await?;
+        keyring("save", id, Some(&secret)).await?;
+        info.storage_pending = false;
+        info.remembered = true;
+        self.entries.lock().await.insert(
+            id.into(),
+            Arc::new(Remote {
+                info,
+                secret: Mutex::new(Some(secret)),
+                removed: remote.removed.clone(),
+            }),
+        );
+        self.persist().await
+    }
+    pub async fn command(&self, command: Command) -> Result<Value, Failure> {
+        // Management changes serialize, while independent communities keep serving requests.
+        let _guard = self.administration.lock().await;
+        match command {
+            Command::List {} => serde_json::to_value(
+                self.entries
+                    .lock()
+                    .await
+                    .values()
+                    .map(|r| &r.info)
+                    .collect::<Vec<_>>(),
+            )
+            .map_err(|_| metadata()),
+            Command::Inspect { address } => {
+                serde_json::to_value(self.discovery(&origin(&address)?).await?)
+                    .map_err(|_| metadata())
+            }
+            Command::Join {
+                address,
+                node_id,
+                community_id,
+                invite,
+                device_label,
+                remember,
+            } => {
+                let address = origin(&address)?;
+                if self.entries.lock().await.len() >= MAX_CONNECTIONS {
+                    return Err(fail(
+                        "CapacityExceeded",
+                        "Remove a connection before adding another (limit 16).",
+                    ));
+                }
+                let node = self.discovery(&address).await?;
+                if node.node_id != node_id || node.community_id != community_id {
+                    return Err(identity());
+                }
+                if self
+                    .entries
+                    .lock()
+                    .await
+                    .values()
+                    .any(|r| r.info.node_id == node_id && r.info.community_id == community_id)
+                {
+                    return Err(fail(
+                        "Conflict",
+                        "This community is already connected. Remove its connection before pairing again.",
+                    ));
+                }
+                if remember {
+                    keyring("check", "", None).await?;
+                }
+                let body = serde_json::to_value(Enrollment {
+                    node_id: node_id.clone(),
+                    community_id: community_id.clone(),
+                    secret: invite,
+                    device_label,
+                })
+                .map_err(|_| metadata())?;
+                let response = self
+                    .exchange(&address, Method::POST, "/v1/enroll", None, Some(body))
+                    .await?;
+                let session: DeviceSession = serde_json::from_value(response).map_err(|_| fail("InvalidResponse", "Enrollment response was lost or invalid. Ask the administrator to inspect the invite before pairing again."))?;
+                let id = format!("{node_id}:{community_id}:{}", session.principal_id);
+                let info = ConnectionInfo {
+                    id: id.clone(),
+                    origin: address,
+                    node_id,
+                    community_id,
+                    principal_id: session.principal_id,
+                    remembered: false,
+                    storage_pending: false,
+                    removing: false,
+                };
+                self.entries.lock().await.insert(
+                    id.clone(),
+                    Arc::new(Remote {
+                        info,
+                        secret: Mutex::new(Some(session.secret)),
+                        removed: Arc::new(AtomicBool::new(false)),
+                    }),
+                );
+                let warning = if remember && self.save(&id).await.is_err() {
+                    "Enrollment succeeded but saving the session did not finish. Keep this window open and use Save session after unlocking your keyring, or remove this connection."
+                } else {
+                    ""
+                };
+                let info = self.remote(&id).await?.info.clone();
+                serde_json::to_value(JoinResult {
+                    connection: info,
+                    warning: warning.into(),
+                })
+                .map_err(|_| metadata())
+            }
+            Command::Save { id } => {
+                self.save(&id).await?;
+                serde_json::to_value(self.remote(&id).await?.info.clone()).map_err(|_| metadata())
+            }
+            Command::Remove { id } => {
+                let remote = self.remote(&id).await?;
+                remote.removed.store(true, Ordering::SeqCst);
+                let mut info = remote.info.clone();
+                info.removing = true;
+                let token = self.token(&remote).await;
+                let pending = Arc::new(Remote {
+                    info,
+                    secret: Mutex::new(token.as_ref().ok().cloned()),
+                    removed: remote.removed.clone(),
+                });
+                self.entries.lock().await.insert(id.clone(), pending);
+                self.persist().await?;
+                let revoked = if let Ok(token) = token {
+                    self.verify(&remote.info).await.is_ok()
+                        && self
+                            .exchange(
+                                &remote.info.origin,
+                                Method::DELETE,
+                                "/v1/session",
+                                Some(&token),
+                                None,
+                            )
+                            .await
+                            .is_ok()
+                } else {
+                    false
+                };
+                if remote.info.remembered || remote.info.storage_pending {
+                    keyring("delete", &id, None).await?;
+                }
+                self.entries.lock().await.remove(&id);
+                self.persist().await?;
+                Ok(
+                    serde_json::json!({"revoked":revoked,"warning":if revoked { "" } else { "Local connection removed. Remote revocation could not be confirmed; ask the community administrator to revoke this device session." }}),
+                )
+            }
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn connections(
+    state: tauri::State<'_, Connections>,
+    command: Command,
+) -> Result<Value, Failure> {
+    state.command(command).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn persists_recovery_metadata_without_credentials_or_session_only_entries() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = std::env::temp_dir().join(format!(
+            "commons-metadata-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let path = directory.join("connections.json");
+        let store = Connections::new(path.clone()).unwrap();
+        for (principal, pending) in [("saved", true), ("temporary", false)] {
+            let info = ConnectionInfo {
+                id: format!("node:community:{principal}"),
+                origin: "https://example.org".into(),
+                node_id: "node".into(),
+                community_id: "community".into(),
+                principal_id: principal.into(),
+                remembered: false,
+                storage_pending: pending,
+                removing: pending,
+            };
+            store.entries.lock().await.insert(
+                info.id.clone(),
+                Arc::new(Remote {
+                    info,
+                    secret: Mutex::new(Some("never-write-this-secret".into())),
+                    removed: Arc::new(AtomicBool::new(pending)),
+                }),
+            );
+        }
+        store.persist().await.unwrap();
+        let contents = std::fs::read_to_string(&path).unwrap();
+        assert!(!contents.contains("never-write-this-secret"));
+        assert!(!contents.contains("temporary"));
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let reopened = Connections::new(path).unwrap();
+        let remote = reopened.remote("node:community:saved").await.unwrap();
+        assert!(remote.info.storage_pending && remote.info.removing);
+        assert!(remote.removed.load(Ordering::SeqCst));
+        assert!(remote.secret.lock().await.is_none());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+    #[test]
+    fn rejects_unsafe_origins() {
+        for value in [
+            "http://example.com",
+            "https://user@example.com",
+            "https://example.com/path",
+            "https://example.com/?token=x",
+            "https://example.com/#secret",
+            "file:///tmp/x",
+        ] {
+            assert!(origin(value).is_err(), "{value}");
+        }
+        assert_eq!(
+            origin("https://EXAMPLE.com:443/").unwrap(),
+            "https://example.com"
+        );
+    }
+}

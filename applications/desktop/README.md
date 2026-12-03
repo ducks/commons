@@ -1,9 +1,9 @@
 # Commons desktop
 
-A native Tauri window with Svelte/TypeScript views for the local collaboration
-service. Chat, Forum and Settings share the existing D-Bus API, PostgreSQL data,
-message IDs, read state and authorization rules. The webview is bundled into the
-application; there is no HTTP server or browser login.
+A native Tauri window with Svelte/TypeScript views for local and remote
+communities. Local calls use D-Bus; remote calls use verified HTTPS from the Rust
+host. Both use the same collaboration domain operations. The webview is bundled
+into the application; remote pages and scripts are never loaded.
 
 ## Install and run
 
@@ -39,8 +39,9 @@ cd src-tauri
 cargo run
 ```
 
-The host computer must have the system service/bindings for a successful login.
-Without them, the app shows its disconnected state. The NixOS VM test provides
+The **This computer** workspace requires the local service and explicit user
+bindings. Remote community connections do not require a local collaboration
+service or a Unix account on the community server. The NixOS VM test provides
 an isolated, seeded environment without modifying host users or services.
 
 ## Behavior
@@ -70,9 +71,10 @@ an isolated, seeded environment without modifying host users or services.
 
 ## Access, recovery and host boundary
 
-The sole host command accepts a closed, tagged operation enum. No shell,
-filesystem, arbitrary URL, arbitrary D-Bus destination, identity administration,
-UID or bot-author override is exposed. The capability grants that command only
+The service and connection host commands accept closed, tagged operation enums.
+No shell, filesystem access, arbitrary D-Bus destination, identity administration,
+UID or bot-author override is exposed. Connection requests accept only HTTPS
+origins and call fixed versioned paths. The capability grants these commands only
 to bundled content in the main window. CSP blocks remote scripts, frames,
 objects and navigation through forms. No HTML or Markdown interpretation occurs.
 See Tauri's [capabilities documentation](https://v2.tauri.app/security/capabilities/)
@@ -95,8 +97,63 @@ from hidden buttons.
 
 ## Remaining scope
 
-Local Linux only. Remote hosting/login, rich text, attachments, full member
+Linux desktop only. Federation, rich text, attachments, full member
 search, OS notifications, administrative membership UI, arbitrary plugins,
 full-text search and backup/restore qualification are outside this slice.
 Alpha qualification is slice 009. A native-window test does not establish support
 for every Linux desktop, compositor or graphics driver.
+
+
+## Connect to communities
+
+Enable HTTPS on the server using the collaboration [network guide](../collaboration/NETWORK.md).
+In the desktop, choose **Add community**, enter its HTTPS origin, and inspect the
+node/community IDs. Accept that identity and paste an administrator-issued
+invitation secret. Invitation creation and device pairing remain root-only server
+administration; a participant never needs a Unix account on that server.
+
+The client requires trusted TLS, rejects redirects and protocol major mismatches,
+and rechecks the pinned node/community IDs before sending credentials. Paths,
+embedded credentials, queries and fragments are rejected in addresses. Use the
+address and secret fields separately. The first join pins the IDs; unexpected
+replacement requires explicit removal and joining again. Unknown capabilities
+are ignored. One connection per community and up to 16 connections are supported.
+
+**Save session in Linux keyring** uses an already-unlocked default Secret Service
+collection (for example GNOME Keyring), with an encrypted D-Bus session. If it is
+locked or unavailable, unlock it or explicitly uncheck that option before joining.
+Session-only credentials stay in the Rust process and disappear when it exits.
+**Save session** can persist them later. Session secrets are never returned to the
+webview, localStorage, logs or ordinary configuration files. Invitation entry is
+transient and cleared after joining or closing the form.
+
+Non-secret metadata lives at the Tauri application config path, normally
+`~/.config/org.commons.Desktop/connections.json`, with mode 0600. Pending keyring
+writes/removals are recorded before the external action so interrupted replies
+can be recovered. If saving fails after enrollment, keep the window open and
+retry **Save session**, or remove the connection. Lost enrollment responses need
+administrator invite-status/pairing recovery; do not blindly redeem again.
+
+Each connection has a separate workspace keyed by node/community/principal.
+Switching preserves its in-memory drafts and retry keys, while background polling
+keeps other connected communities current. Inactive workspaces stop refreshing
+presence/typing leases. Late responses update only their original workspace;
+removal destroys it and discards outstanding results. Failures clear only that
+community's private view. No drafts, content or cursors persist across process
+exit. Saved credentials restore access, then authorized views are rebuilt.
+
+Removal attempts remote session revocation and deletes the matching keyring item.
+If offline, it reports that revocation could not be confirmed: the server session
+can remain valid until expiry or administrator revocation. A locked keyring leaves
+an explicit **Removal pending** entry, unusable for operations, with **Retry removal**.
+Removing a community discards its unsent drafts and pending retries.
+
+HTTP requests have a 5-second connect deadline, 20-second overall deadline and
+8-MiB response cap. No proxy environment variables or insecure TLS option are used.
+Network timeouts preserve send retry keys but do not prove a mutation failed.
+Changing revisions still requires reload. The local D-Bus deadline is eight seconds.
+
+`make desktop-connections-vm-test` builds two real HTTPS community servers and a
+separate native desktop VM with Secret Service. The fixture uses disposable test
+certificates; never deploy those keys. Broader two-participant network/reboot
+qualification and the interactive demo remain slice 014, followed by alpha 009.

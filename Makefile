@@ -38,3 +38,7 @@ openapi:
 	@commons_openapi_tmp=$$(mktemp); trap 'rm -f "$$commons_openapi_tmp"' EXIT; cargo run --quiet -p commons-collaboration --bin commons-openapi > "$$commons_openapi_tmp" && chmod 644 "$$commons_openapi_tmp" && mv "$$commons_openapi_tmp" applications/collaboration/api/openapi.json
 gateway-vm-test:
 	nix-build nix/gateway-test.nix -o result-gateway-test
+
+.PHONY: desktop-connections-vm-test
+desktop-connections-vm-test:
+	nix-build nix/desktop-connections-test.nix -o result-desktop-connections-test
