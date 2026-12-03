@@ -176,8 +176,8 @@ in {
     systemd.services.commons-collaboration = {
       description = "Commons Collaboration";
       wantedBy = lib.optional cfg.network.enable "multi-user.target";
-      requires = [ "postgresql.service" ];
-      after = [ "postgresql.service" ];
+      requires = [ "postgresql.service" "postgresql-setup.service" ];
+      after = [ "postgresql.service" "postgresql-setup.service" ];
       environment.COMMONS_DATABASE_URL = "host=/run/postgresql user=commons-collaboration dbname=commons-collaboration";
       serviceConfig = {
         Type = "dbus";

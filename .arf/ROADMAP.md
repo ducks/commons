@@ -17,7 +17,7 @@ contract is [SPEC.md](SPEC.md). Slices 000 through 008 are complete.
 | 010 | Node identity and network contract | 008 | Complete: persistent IDs and protocol boundaries |
 | 011 | Remote identity | 010 | Complete: invite enrollment, device sessions, shared authorization |
 | 012 | Network gateway | 011 | Complete: authenticated HTTPS operations, bounded polling and TLS qualification |
-| 013 | Desktop connections | 012 | Add/join/switch nodes with isolated sessions |
+| 013 | Desktop connections | 012 | Complete: inspect/join/switch, isolated workspaces and native keyring sessions |
 | 014 | Network qualification | 013 | Server plus two clients and interactive demo |
 | 009 | Alpha qualification | 014 | Backup/restore and release runbook |
 
@@ -28,7 +28,7 @@ acceptance criteria, checks and a fallback. A fallback is a recovery option,
 not permission to discard data or weaken access controls.
 
 000 through 008 are evidence from the existing repository, not work to redo.
-010 through 012 are complete. 013 (saved desktop connections) is next.
+010 through 013 are complete. 014 (multi-client network qualification and demo) is next.
 
 For every completed slice:
 - Put validation evidence and implementation/merge commits in its ARF context.
@@ -37,4 +37,4 @@ For every completed slice:
 - Distinguish remaining limitations from passed acceptance criteria.
 
 The target alpha supports direct desktop connections to community nodes.
-Federation is deferred. The current implementation still uses local D-Bus.
+Federation is deferred. The desktop supports local D-Bus and remote HTTPS connections.

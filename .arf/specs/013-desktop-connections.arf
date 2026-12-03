@@ -5,9 +5,15 @@ backup = "Keep local access working; restore a matching database backup for inco
 
 [context]
 id = "013-desktop-connections"
-status = "pending"
+status = "complete"
 depends_on = ["012-network-gateway"]
 branch = "feat/desktop-connections"
 spec = ".arf/NETWORK.md"
 acceptance = ["Add community by HTTPS address and invite then reconnect", "Native secret storage protects sessions outside webview storage", "Private state and cursors are scoped by node/community/principal", "Two simultaneous connections and activity remain isolated", "Identity mismatch, incompatible protocol and invalid TLS fail visibly"]
 validation = ["Native client tests against two nodes", "Switching, restart and credential deletion tests"]
+
+evidence = "Ten renderer tests and three native Rust tests passed, including same-object-ID cross-node drafts, pending send switching, late-response removal, strict host input and metadata recovery without secrets. Real NixOS test with two HTTPS/PostgreSQL servers, a separate packaged Tauri client and GNOME Keyring passed in 25.29s: inspect/join, session-only then saved credentials, independent chat/forum/settings, restart from keyring, rejected TLS and incompatible protocol, pinned identity mismatch, actual keyring lock, pending removal across restart, clean keyring restart/unlock, deletion of the correct credential and server revocation. Existing two-user local native desktop regression passed in 83.55s, including uncertain-send retries, access loss, settings conflicts and native screenshots. Type checks, production UI build, formatting, Clippy and Nix parsing passed."
+validation_logs = ["/tmp/commons-connections-unit.log", "/tmp/commons-connections-native-final.log", "/tmp/commons-connections-recovery-final.log", "/tmp/commons-connections-lint.log"]
+vm_outputs = ["/nix/store/qhq0vczl7m0jscmmjv68cf454nqhhvbb-vm-test-run-commons-desktop-connections", "/nix/store/kkz1dlm5wljqvcdi00c6b2d74mc6wwxi-vm-test-run-commons-desktop"]
+screenshots = ["result-desktop-connections-test/screenshots/commons-screenshots/two-community-chat.png", "result-desktop-connections-test/screenshots/commons-screenshots/remote-forum.png", "result-desktop-connections-test/screenshots/commons-screenshots/saved-community-reconnected.png"]
+limitations = ["Linux desktop and an unlocked default Secret Service collection for persistent credentials; explicit session-only alternative", "One connection per community and at most 16 connections; HTTPS origins only, no invitation-URL parsing or redirects", "Drafts, cursors and retry keys remain in memory and are lost on process exit", "20-second HTTP deadline and 8-MiB response cap; no proxy environment support", "Broader two-participant network/outage/reboot qualification and interactive demo remain 014, followed by alpha 009", "GNOME Keyring replacement mode crashed in the fixture; recovery uses a clean daemon restart instead"]

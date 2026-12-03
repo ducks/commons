@@ -516,3 +516,28 @@ chat/forum/settings, revocation, persistence, rejected spoofing, configured limi
 and uncertain-send retry. The existing local migration/content/permission/reboot
 suite also passes. The desktop still uses local D-Bus; saved connections and
 separate server/client VM qualification remain 013 and 014 respectively.
+
+
+### Slice 013 implementation notes
+
+The Linux desktop now joins remote community nodes through verified HTTPS, with
+explicit discovery/identity acceptance, invitation redemption, pinned IDs and
+per-device sessions. The Rust host performs fixed-path typed operations and owns
+credentials. The bundled webview does not load remote content or receive session
+secrets. Local D-Bus remains available as a separate workspace.
+
+Each node/community/principal has an independent workspace and native transport.
+Drafts, read/sync cursors, settings, retry keys and activity stay isolated while
+switching. Late results cannot enter another workspace, and removal invalidates
+outstanding handles. Background polling pauses on rate rejection; inactive views
+stop renewing activity leases. All content and drafts remain in memory.
+
+Linux Secret Service stores sessions; session-only enrollment is explicit.
+Non-secret metadata persists write/removal intent before keyring actions. A locked
+keyring leaves an unusable pending-removal entry across restart. Offline deletion
+reports unconfirmed remote revocation. Tests cover a real keyring and separate
+HTTPS servers, plus the existing two-user local native desktop regression.
+
+The NixOS service now waits for PostgreSQL role/database setup before starting,
+fixing a boot race exposed by network-mode startup. The broader two-client network
+qualification and interactive demo remain 014; backup/restore alpha work is 009.

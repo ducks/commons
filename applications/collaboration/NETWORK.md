@@ -2,7 +2,8 @@
 
 The optional HTTP adapter runs inside Collaboration and uses the same sessions,
 permissions and transactions as local D-Bus calls. nginx terminates TLS. The
-native desktop still uses local D-Bus until slice 013 adds saved connections.
+native desktop supports both local D-Bus and saved HTTPS connections; see
+the [desktop guide](../desktop/README.md).
 There is no server-to-server federation or remote Documents API.
 
 ## Enable on NixOS
@@ -147,6 +148,6 @@ oversized/malformed/spoofed requests, connection/rate/concurrency bounds and an
 actual delayed insert followed by timeout/retry. Test secrets are generated in
 the VM; no production credentials are needed.
 
-This proves the API boundary. Packaged desktop connections and a server-plus-two-
-client demonstration remain slices 013 and 014. No new database schema is needed
+This proves the API boundary. Packaged desktop connections are implemented in
+slice 013; the broader server-plus-two-client demonstration remains 014. No new database schema is needed
 for this adapter; schema 9 and the local CLI/D-Bus interface remain supported.

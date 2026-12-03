@@ -2,7 +2,8 @@
 
 Slice 011 adds remote human principals, invitations and device sessions. The
 optional [HTTPS adapter](NETWORK.md) now exposes enrollment and authenticated
-operations. The desktop still uses local D-Bus until slice 013.
+operations. The desktop supports saved HTTPS connections alongside local D-Bus; see
+[the desktop guide](../desktop/README.md).
 
 ## Accounts and authorization
 

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
-import App from './App.svelte';
+import App from './Workspace.svelte';
 import { page, request } from './api';
 vi.mock('./api', () => ({ page: vi.fn(), request: vi.fn() }));
 afterEach(cleanup);

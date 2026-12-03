@@ -6,7 +6,7 @@ use tokio::sync::Mutex;
 #[derive(Default)]
 pub struct Bus(Mutex<Option<zbus::Connection>>);
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Settings {},
@@ -114,8 +114,8 @@ pub enum Request {
 
 #[derive(Debug, Serialize)]
 pub struct Failure {
-    code: &'static str,
-    message: String,
+    pub code: &'static str,
+    pub message: String,
 }
 impl From<AccessError> for Failure {
     fn from(error: AccessError) -> Self {
@@ -283,7 +283,15 @@ async fn dispatch(proxy: &CollaborationProxy<'_>, request: Request) -> Result<Va
 }
 
 #[tauri::command]
-pub async fn service(bus: tauri::State<'_, Bus>, request: Request) -> Result<Value, Failure> {
+pub async fn service(
+    bus: tauri::State<'_, Bus>,
+    connections: tauri::State<'_, crate::connections::Connections>,
+    connection: Option<String>,
+    request: Request,
+) -> Result<Value, Failure> {
+    if let Some(id) = connection.filter(|id| id != "local") {
+        return connections.operation(&id, request).await;
+    }
     let mut connection = bus.0.lock().await;
     let result = tokio::time::timeout(std::time::Duration::from_secs(8), async {
         if connection.is_none() {

@@ -55,7 +55,7 @@ Requires Nix and KVM. No host services or accounts are installed by the test.
 
 ## Product plan
 
-The current focus is qualifying the local collaboration alpha.
+The current focus is remote community participation and network qualification.
 Commons is an independent product with no Discourse compatibility requirement.
 
 See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
@@ -98,12 +98,14 @@ preferences, scoped public profiles, notification decisions and timezone formatt
 
 ## Native desktop
 
-Enable `programs.commons.desktop.enable` from `nix/modules/desktop.nix` alongside
-the collaboration service. Launch Commons from the desktop entry as a bound user.
+Enable `programs.commons.desktop.enable` from `nix/modules/desktop.nix` and launch
+Commons from the desktop entry. Local access needs the collaboration service and
+a bound Linux user; remote communities use HTTPS invitations and device sessions.
 See [the desktop guide](applications/desktop/README.md) for installation, behavior,
 security boundaries and limitations. `make desktop-check` checks the host and UI;
 `make desktop-vm-test` exercises two real Linux users in packaged native windows
-and captures screenshots. This remains a local Linux product, not a network login.
+and captures screenshots. `make desktop-connections-vm-test` exercises remote
+connections with two HTTPS nodes, a native desktop and Linux Secret Service.
 
 ## Network direction
 
@@ -111,5 +113,6 @@ The next milestone is joining community nodes from separate machines. The
 [network plan](.arf/NETWORK.md) covers invite-based accounts, HTTPS access and
 saved desktop connections. `commonsctl node-identity` now exposes stable node
 and community IDs, persisted in schema 8. Remote sessions and an optional [HTTPS API](applications/collaboration/NETWORK.md)
-are implemented. The desktop still uses local D-Bus; saved remote connections
-remain slice 013. See [remote identity](applications/collaboration/REMOTE.md).
+are implemented. The desktop supports local D-Bus and isolated remote community
+connections, with saved credentials in Linux Secret Service. Broader multi-client
+qualification and an interactive demo remain slice 014. See [remote identity](applications/collaboration/REMOTE.md).

@@ -173,7 +173,7 @@ bob.click('Send message')
 alice.has('A quiet space for long-form ideas.')
 alice.click('Close topic')
 bob.has('This topic is closed to new replies.')
-assert bob.js("return document.querySelector('#composer') === null")
+assert bob.js("return document.querySelector('.composer textarea') === null")
 alice.has('Topic closed')
 alice.screenshot('forum-dark')
 
