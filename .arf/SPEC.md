@@ -1,12 +1,13 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-11-30.
+Status: implementation plan, updated 2026-12-04.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
 implemented, along with CLI/API forum workflows, profiles/settings and a native
 Tauri/Svelte desktop. Node identity and remote identity/session support are
-implemented internally. Network transport, desktop connections and alpha
-qualification remain pending.
+implemented with HTTPS transport and saved desktop connections. Separate client
+VMs qualify remote participation, and a graphical QEMU demo is available.
+Backup/restore and alpha qualification remain pending.
 
 ## 1. Product and first milestone
 
@@ -542,3 +543,20 @@ HTTPS servers, plus the existing two-user local native desktop regression.
 The NixOS service now waits for PostgreSQL role/database setup before starting,
 fixing a boot race exposed by network-mode startup. The broader two-client network
 qualification and interactive demo remain 014; backup/restore alpha work is 009.
+
+
+### Slice 014 implementation notes
+
+The three-machine network fixture proves two independent participants can exchange
+chat and forum content without server Unix accounts. It covers uncertain-send
+retry, outage clearing, server/client reboot, membership changes, revocation,
+expiry and profile conflicts. The existing two-community isolation/TLS/keyring
+fixture also runs with the shared native WebKit driver. Reports include screenshots,
+guest memory/filesystem observations and database size for the small fixture.
+
+The reproducible demo boots NixOS, LightDM/Openbox, Commons and its own HTTPS node.
+A disposable invitation is placed on the clipboard at boot; content and saved
+sessions persist. Fixture credentials/certificates and passwordless administration
+make it unsuitable for production. The documented QEMU runner needs the host Nix
+store closure; no standalone ISO or VirtualBox support is claimed. See DEMO.md.
+Slice 009 is the remaining backup/restore and alpha release qualification.

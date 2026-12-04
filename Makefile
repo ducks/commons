@@ -42,3 +42,17 @@ gateway-vm-test:
 .PHONY: desktop-connections-vm-test
 desktop-connections-vm-test:
 	nix-build nix/desktop-connections-test.nix -o result-desktop-connections-test
+
+.PHONY: network-vm-test
+network-vm-test:
+	nix-build nix/network-test.nix -o result-network-test
+
+.PHONY: demo-build demo-vm-test
+demo-build:
+	nix-build nix/demo.nix -A vm -o result-demo
+demo-vm-test:
+	nix-build nix/demo.nix -A test -o result-demo-test
+
+.PHONY: demo-run
+demo-run: demo-build
+	./scripts/run-demo

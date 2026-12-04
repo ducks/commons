@@ -1,9 +1,10 @@
 # Commons nodes and remote participation
 
-Accepted direction, 2026-11-29; implementation status updated 2026-12-03.
+Accepted direction, 2026-11-29; implementation status updated 2026-12-04.
 Slices 010-011 persist identity and implement remote sessions. Slice 012 adds
 the optional authenticated HTTPS adapter. Slice 013 adds saved desktop
-connections alongside local D-Bus; broader multi-client qualification remains 014.
+connections alongside local D-Bus. Slice 014 qualifies separate clients and ships
+a bootable QEMU demo; backup/restore and alpha qualification remain 009.
 
 ## Product
 
@@ -216,3 +217,20 @@ The client currently supports one connection per community, at most 16, with
 is bounded and backs off one minute on rate rejection. Drafts/cursors/retry keys
 remain in memory and are lost on process exit. The broader 014 two-participant
 network/reboot suite and interactive demo are separate acceptance work.
+
+
+### 014 implementation boundary
+
+One server and two independent native desktop VMs exchange chat and forum replies
+through HTTPS. Both client Linux accounts have the same UID but distinct remote
+principals; neither has a Unix account on the server. Qualification covers profile
+revision conflicts, uncertain-send retry with exactly one stored message, outage
+clearing, persistent server identity, saved sessions across server/client reboot,
+membership loss, session revocation and expiry. The two-node 013 fixture remains
+responsible for TLS rejection, identity mismatch and cross-community isolation.
+
+The interactive NixOS/Openbox demo boots a community and desktop together, with
+fixture-only TLS, an invitation on the clipboard and persistent state. See
+[DEMO.md](../DEMO.md). It needs the host Nix closure and QEMU/KVM; it is not a
+standalone ISO or a qualified VirtualBox image. Resource measurements are fixture
+observations, not production capacity claims. Backup/restore remains 009.

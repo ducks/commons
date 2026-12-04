@@ -5,9 +5,17 @@ backup = "Keep local access working; restore a matching database backup for inco
 
 [context]
 id = "014-network-qualification"
-status = "pending"
+status = "complete"
 depends_on = ["013-desktop-connections"]
 branch = "feat/network-qualification"
 spec = ".arf/NETWORK.md"
 acceptance = ["One server VM and two client VMs exchange chat and forum messages", "Remote members have no Unix accounts on the server", "Revocation, outages, reboot, TLS and uncertain-send retries work", "Reproducible interactive demo documents invitation and connection steps"]
 validation = ["Multi-machine NixOS acceptance test", "Native screenshots and measured fixture resources"]
+
+
+evidence = "Three-machine native HTTPS acceptance passed in 74.73s: distinct remote principals without server Unix accounts, chat/forum exchange, profile conflicts, one stored message after uncertain-send retry, outage clearing, server/client reboot with saved sessions, membership loss, device revocation and expiry. Existing two-node TLS/identity/keyring/isolation regression passed in 25.90s after shared-driver extraction. Interactive NixOS/Openbox demo builds and passed boot/reboot, rendered UI OCR, clipboard invitation and persistent unlocked-keyring checks in 106.08s. Native screenshots inspected. Formatting, Clippy, Nix parsing, Python compilation, shell syntax and ARF task/dependency validation passed."
+validation_logs = ["/tmp/commons-network-qualified-final.log", "/tmp/commons-connections-shared-final.log", "/tmp/commons-demo-qualified.log", "/tmp/commons-network-lint.log"]
+vm_outputs = ["/nix/store/gc7zl42cn6sj6qg9j4kgadfsj9akji9d-vm-test-run-commons-network-qualification", "/nix/store/q0ca4kvbspybhwid1d53l2hzcsfw8dr0-vm-test-run-commons-desktop-connections", "/nix/store/0br7bkwinrgaf5iwqrhg9l8a52hca6yn-vm-test-run-commons-interactive-demo"]
+screenshots = ["result-network-test/bob-screenshots/commons-screenshots/network-forum.png", "result-network-test/alice-screenshots/commons-screenshots/network-rebooted.png", "result-demo-test/interactive-demo.png"]
+resources = "result-network-test/resources.json/network-resources.json"
+limitations = ["QEMU/KVM demo requires the host Nix store closure; no standalone ISO or VirtualBox qualification", "Demo uses disposable credentials, fixture TLS keys and passwordless sudo, unsuitable for production", "Small fixture resource snapshots are not capacity estimates and exclude shared Nix store disk usage", "One intermediate isolation assertion failed without error detail; diagnostic assertions were added and the complete regression passed on rerun", "Backup/restore and alpha release qualification remain 009; federation and remote Documents deferred"]

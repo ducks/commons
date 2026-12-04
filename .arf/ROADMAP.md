@@ -18,7 +18,7 @@ contract is [SPEC.md](SPEC.md). Slices 000 through 008 are complete.
 | 011 | Remote identity | 010 | Complete: invite enrollment, device sessions, shared authorization |
 | 012 | Network gateway | 011 | Complete: authenticated HTTPS operations, bounded polling and TLS qualification |
 | 013 | Desktop connections | 012 | Complete: inspect/join/switch, isolated workspaces and native keyring sessions |
-| 014 | Network qualification | 013 | Server plus two clients and interactive demo |
+| 014 | Network qualification | 013 | Complete: server plus two clients, reboot/access tests and interactive QEMU demo |
 | 009 | Alpha qualification | 014 | Backup/restore and release runbook |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
@@ -28,7 +28,7 @@ acceptance criteria, checks and a fallback. A fallback is a recovery option,
 not permission to discard data or weaken access controls.
 
 000 through 008 are evidence from the existing repository, not work to redo.
-010 through 013 are complete. 014 (multi-client network qualification and demo) is next.
+010 through 014 are complete. 009 (backup/restore and alpha qualification) is next.
 
 For every completed slice:
 - Put validation evidence and implementation/merge commits in its ARF context.
