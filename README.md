@@ -55,7 +55,7 @@ Requires Nix and KVM. No host services or accounts are installed by the test.
 
 ## Product plan
 
-The current focus is remote community participation and network qualification.
+Remote community participation is qualified; backup/restore and alpha preparation are next.
 Commons is an independent product with no Discourse compatibility requirement.
 
 See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
@@ -109,11 +109,13 @@ connections with two HTTPS nodes, a native desktop and Linux Secret Service.
 
 ## Network direction
 
-The next milestone is broader two-participant network qualification and an
-interactive demo. The
+A [bootable QEMU demo](DEMO.md) is available with a native desktop, local HTTPS
+community and invitation guide. `make network-vm-test` exercises two independent
+participants against a third server VM, including reboots and access loss. The
 [network plan](.arf/NETWORK.md) covers invite-based accounts, HTTPS access and
 saved desktop connections. `commonsctl node-identity` now exposes stable node
 and community IDs, persisted in schema 8. Remote sessions and an optional [HTTPS API](applications/collaboration/NETWORK.md)
 are implemented. The desktop supports local D-Bus and isolated remote community
-connections, with saved credentials in Linux Secret Service. Broader multi-client
-qualification and an interactive demo remain slice 014. See [remote identity](applications/collaboration/REMOTE.md).
+connections, with saved credentials in Linux Secret Service. Multi-client
+qualification and the demo complete slice 014. See
+[remote identity](applications/collaboration/REMOTE.md).

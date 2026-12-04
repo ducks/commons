@@ -57,6 +57,7 @@ in pkgs.testers.runNixOSTest {
       security.pki.certificateFiles = [ "${certificates}/ca.pem" ];
       users.users.alice = { isNormalUser = true; uid = 1100; };
       environment.systemPackages = with pkgs; [ python3 dbus glib libsecret gnome-keyring xorg.xwininfo xdotool scrot ];
+      environment.etc."native_desktop.py".source = ../tests/native_desktop.py;
       environment.etc."desktop-connections.py".source = ../tests/desktop-connections.py;
       fonts.packages = [ pkgs.noto-fonts ];
       systemd.services.desktop-alice = {
@@ -97,7 +98,7 @@ in pkgs.testers.runNixOSTest {
     client.wait_for_unit("desktop-alice.service")
     client.wait_for_open_port(4445, timeout=60)
     client.succeed("printf %s " + shlex.quote(json.dumps(seed)) + " > /tmp/connections-seed.json")
-    client.succeed("python3 /etc/desktop-connections.py", timeout=600)
+    client.succeed("PYTHONPATH=/etc python3 /etc/desktop-connections.py", timeout=600)
     client.copy_from_vm("/tmp/commons-screenshots", "screenshots")
     # Native removal revoked the device session and never allocated a server Unix account.
     for server in (alpha, beta):

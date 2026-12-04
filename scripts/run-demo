@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+commons_repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+commons_runner="$commons_repo/result-demo/bin/run-commons-demo-vm"
+if [[ ! -x "$commons_runner" ]]; then
+  echo 'Build the demo first: nix-shell --run "make demo-build"' >&2
+  exit 1
+fi
+commons_state=${COMMONS_DEMO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/commons/demo}
+mkdir -p -- "$commons_state"
+cd -- "$commons_state"
+exec "$commons_runner" "$@"
