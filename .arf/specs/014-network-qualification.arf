@@ -19,3 +19,5 @@ vm_outputs = ["/nix/store/gc7zl42cn6sj6qg9j4kgadfsj9akji9d-vm-test-run-commons-n
 screenshots = ["result-network-test/bob-screenshots/commons-screenshots/network-forum.png", "result-network-test/alice-screenshots/commons-screenshots/network-rebooted.png", "result-demo-test/interactive-demo.png"]
 resources = "result-network-test/resources.json/network-resources.json"
 limitations = ["QEMU/KVM demo requires the host Nix store closure; no standalone ISO or VirtualBox qualification", "Demo uses disposable credentials, fixture TLS keys and passwordless sudo, unsuitable for production", "Small fixture resource snapshots are not capacity estimates and exclude shared Nix store disk usage", "One intermediate isolation assertion failed without error detail; diagnostic assertions were added and the complete regression passed on rerun", "Backup/restore and alpha release qualification remain 009; federation and remote Documents deferred"]
+
+implementation_commit = "fe653cb8afde3246d5cdd5161b117f15cfe397c3"
