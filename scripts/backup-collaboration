@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $EUID == 0 && $# == 1 ]] || { echo 'Usage (root): backup-collaboration NEW_ARCHIVE' >&2; exit 2; }
+umask 077
+exec 9>/run/lock/commons-recovery.lock
+flock -n 9 || { echo 'Another recovery operation is running' >&2; exit 1; }
+[[ ! -e $1 ]] || { echo 'Archive already exists' >&2; exit 1; }
+archive_tmp=$(mktemp -- "$1.partial.XXXXXXXX")
+trap 'rm -f -- "$archive_tmp"' EXIT
+runuser -u commons-collaboration -- pg_dump --host=/run/postgresql --dbname=commons-collaboration --format=custom --no-owner --no-privileges > "$archive_tmp"
+pg_restore --list "$archive_tmp" >/dev/null
+# Hard link publication refuses an existing destination, including a racing writer.
+ln -- "$archive_tmp" "$1"
+echo 'Backup complete. Treat this archive as private community data.'

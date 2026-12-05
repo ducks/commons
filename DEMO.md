@@ -89,7 +89,8 @@ filesystem and database observations for this small fixture. These are test
 measurements, not production sizing or capacity claims. The network fixture
 allocates 9 GiB across its three VMs by default; it is separate from the 4-GiB demo.
 
-Backup/restore and release qualification remain slice 009. Booting this QEMU demo
+See [RECOVERY.md](RECOVERY.md) for qualified database recovery and
+[ALPHA.md](ALPHA.md) for the acceptance and live-demo runbook. Booting this QEMU demo
 does not establish VirtualBox or arbitrary Linux desktop compatibility.
 
 Observed in the 2026-12-04 three-machine run (74.73 seconds, five messages and two

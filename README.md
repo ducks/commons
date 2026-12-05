@@ -9,9 +9,57 @@ Use existing Linux facilities before introducing a Commons-specific framework.
 This repository starts a focused implementation. The previous DiscourseOS
 experiment remains in ../discourse-os; its features have not been migrated here.
 
+## How the desktop fits into Linux
+
+Commons uses web technology for its interface and Linux services for its runtime.
+The Svelte UI runs inside a native Tauri window. Its Rust host routes local
+operations through system D-Bus or connects to another community over HTTPS.
+
+```mermaid
+flowchart TB
+    subgraph desktop["Linux desktop"]
+        WM["Window manager · launcher · terminal"]
+        subgraph app["Commons native window"]
+            UI["Svelte UI<br/>HTML · CSS · JavaScript"]
+            HOST["Tauri / Rust host"]
+            UI -->|Application commands| HOST
+        end
+        WM --> UI
+        KEYRING["Linux Secret Service<br/>Saved device credentials"]
+        HOST --> KEYRING
+        BUS["System D-Bus<br/>Authenticated Linux caller"]
+        HOST -->|Local operations| BUS
+        SERVICE["Commons collaboration service<br/>Managed by systemd"]
+        BUS --> SERVICE
+        PG[("Local PostgreSQL<br/>Identities · permissions · messages")]
+        SERVICE --> PG
+    end
+
+    subgraph remote["Another machine hosting a community"]
+        TLS["nginx · HTTPS"]
+        REMOTE["Commons collaboration service<br/>Managed by systemd"]
+        DB[("PostgreSQL")]
+        TLS --> REMOTE --> DB
+    end
+    HOST -->|Remote operations · device session| TLS
+```
+
+Linux supplies the desktop, process supervision, local IPC, account identity and
+credential storage. Commons services enforce collaboration permissions and own
+the data. A desktop can use local services, remote communities, or both; a server
+does not need a graphical desktop. Remote participants do not need Linux accounts
+on the server. Communities remain independent, without server-to-server federation.
+
+This diagram shows the implemented collaboration path. Documents is a separate
+local D-Bus/file service. A normal browser frontend and a reusable application
+toolkit remain future possibilities.
+
 ## Development
 
 Enter `nix-shell`, then use `make test`, `make lint` and `make install-hooks`.
+See [ALPHA.md](ALPHA.md) for the acceptance and live-demo runbook,
+[RECOVERY.md](RECOVERY.md) for database backup and identity reconciliation,
+and [DEMO.md](DEMO.md) to boot the graphical QEMU demo.
 
 ## Documents
 
@@ -55,7 +103,8 @@ Requires Nix and KVM. No host services or accounts are installed by the test.
 
 ## Product plan
 
-Remote community participation is qualified; backup/restore and alpha preparation are next.
+Remote community participation and fresh-machine recovery are qualified for the
+NixOS evaluation environment. No public release is tagged or published.
 Commons is an independent product with no Discourse compatibility requirement.
 
 See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
@@ -64,8 +113,8 @@ See [.arf/SPEC.md](.arf/SPEC.md) for the product and architecture,
 Documents, collaboration identities, and conversation metadata/access rules
 and shared message operations are implemented, along with CLI/API chat and forum
 workflows and persistent profiles/settings with notification policy. A native
-Tauri/Svelte desktop provides chat, forum and settings views. Alpha qualification
-remains pending.
+Tauri/Svelte desktop provides chat, forum and settings views. The alpha acceptance
+and recovery procedures are documented in [ALPHA.md](ALPHA.md).
 
 ## Collaboration identity service
 

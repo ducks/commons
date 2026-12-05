@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $EUID == 0 && $# == 1 ]] || { echo 'Usage (root): restore-collaboration ARCHIVE' >&2; exit 2; }
+commons_repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+umask 077
+exec 9>/run/lock/commons-recovery.lock
+flock -n 9 || { echo 'Another recovery operation is running' >&2; exit 1; }
+# Pin the opened file so a path replacement cannot change it after validation.
+exec 8< "$1"
+pg_restore --list /proc/self/fd/8 >/dev/null
+systemctl cat commons-collaboration.service | grep -Fx 'ConditionPathExists=!/var/lib/commons-recovery/offline' >/dev/null || { echo 'Install the matching Commons maintenance-gated unit before restoring' >&2; exit 1; }
+install -d -m 700 /var/lib/commons-recovery
+touch /var/lib/commons-recovery/offline
+systemctl stop commons-collaboration.service
+psql_command=(runuser -u commons-collaboration -- psql --host=/run/postgresql --dbname=commons-collaboration -X -At -v ON_ERROR_STOP=1)
+count=$("${psql_command[@]}" -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp%'")
+[[ $count == 0 ]] || { echo 'Restore requires an empty database; service remains in maintenance mode' >&2; exit 1; }
+restore_sql=$(mktemp /var/tmp/commons-restore.XXXXXXXX.sql)
+trap 'rm -f -- "$restore_sql"' EXIT
+pg_restore --file=- --no-owner --no-privileges <&8 > "$restore_sql"
+cat "$commons_repo/operations/quarantine-restore.sql" >> "$restore_sql"
+# Restore and quarantine commit together. An incompatible schema rolls back everything.
+"${psql_command[@]}" --single-transaction < "$restore_sql" >/dev/null
+echo 'Restored and quarantined. Service remains in maintenance mode; reconcile bindings before enabling access.'

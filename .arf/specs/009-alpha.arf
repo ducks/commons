@@ -5,9 +5,19 @@ backup = "Retain the last tested package and database backup; restore a matching
 
 [context]
 id = "009-alpha"
-status = "pending"
+status = "complete"
 depends_on = ["014-network-qualification"]
 branch = "feat/collaboration-alpha"
 spec = ".arf/SPEC.md"
 acceptance = ["Complete the two-user and test-bot scenario in SPEC section 9","Fresh VM installation and reboot preserve expected state","Backup restored into a fresh VM preserves content and verifies identity bindings before enabling access","Limits and direct-client networking scope are documented and configurable","No public release claims federation or Discourse compatibility","No credentials or message bodies appear in routine logs/artifacts"]
 validation = ["Full NixOS multi-user acceptance scenario","Fresh-machine restore and incompatible-schema rejection","Desktop screenshots and native client checks","Record measured resource use for the actual fixture, without extrapolating capacity"]
+
+
+evidence = "Recovery VM suite passed in 46.09s: private consistent dump, refusal to overwrite archives/databases, atomic restore/quarantine, content fingerprint and settings preserved, old sessions/invites revoked, changed/reused UIDs denied until explicit rebind, persistent maintenance across reboot, identity retained after reconciliation/reboot, incompatible-schema rollback, and service-log checks for fixture secret/content. Local multi-user/bot acceptance passed in 138.39s and native desktop acceptance in 48.12s, including wide/narrow and non-default settings screenshots. Demo rebuilt with the maintenance-aware unit and boot/reboot/UI/clipboard/keyring checks passed in 127.35s. Workspace tests, Documents persistence/error checks, formatting, Clippy, shell syntax, Python compilation, Nix parsing and ARF dependency validation passed. Network evidence remains in 010-014, with unchanged application code."
+validation_logs = ["/tmp/commons-recovery-gated.log", "/tmp/commons-alpha-regressions.log", "/tmp/commons-alpha-local.log", "/tmp/commons-alpha-demo.log"]
+vm_outputs = ["/nix/store/55smyqrkm7w8my1hfw5mrdlgpzx9iz5l-vm-test-run-commons-recovery", "/nix/store/5is6w116j2czdcma9pjaivb8qb79992b-vm-test-run-commons-remote-local-regression", "/nix/store/fzw7xb2kd3jlmwmc7055hqw2cagpyg14-vm-test-run-commons-desktop", "/nix/store/ssr18i1g7sy2ri53g3344m1a3d9kdiy9-vm-test-run-commons-interactive-demo"]
+screenshots = ["result-desktop-test/screenshots/commons-screenshots/forum-dark.png", "result-desktop-test/screenshots/commons-screenshots/forum-narrow.png", "result-demo-test/interactive-demo.png"]
+resources = "Small network fixture measurements retained in result-network-test/resources.json/network-resources.json and DEMO.md; not production capacity or whole Nix closure disk sizing."
+limitations = ["Qualified NixOS evaluation environment; no release tag, push or publication", "Trusted schema-9 PostgreSQL archives and matching release/major version; fresh empty target only", "Restore disables local bindings and revokes old devices/invites; account and membership reconciliation remains an administrator responsibility", "Recovery checks revoked device records, not a new end-to-end desktop pairing scenario; authentication behavior is covered by 011-014", "Documents, desktop metadata/keyrings, TLS material and Linux homes are separate backup domains", "No browser frontend, federation, Discourse compatibility or standalone VirtualBox image", "README has the architecture diagram; ALPHA.md describes a live recording sequence, not an existing recording"]
+
+implementation_commit = "5a0632af5ddce0dc7208c486bc43b03e9135f1b9"

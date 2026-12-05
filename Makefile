@@ -2,6 +2,7 @@
 lint:
 	git diff --check
 	git diff --cached --check
+	bash -n scripts/backup-collaboration scripts/restore-collaboration scripts/run-demo
 	@for file in shell.nix nix/*.nix nix/modules/*.nix; do [ ! -f "$$file" ] || nix-instantiate --parse "$$file" >/dev/null || exit; done
 	@if [ -f Cargo.toml ]; then cargo fmt --all -- --check && cargo fmt --manifest-path applications/desktop/src-tauri/Cargo.toml -- --check && cargo clippy --workspace --all-targets -- -D warnings; fi
 test:
@@ -56,3 +57,7 @@ demo-vm-test:
 .PHONY: demo-run
 demo-run: demo-build
 	./scripts/run-demo
+
+.PHONY: recovery-vm-test
+recovery-vm-test:
+	nix-build nix/recovery-test.nix -o result-recovery-test

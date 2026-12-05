@@ -4,7 +4,8 @@ Accepted direction, 2026-11-29; implementation status updated 2026-12-04.
 Slices 010-011 persist identity and implement remote sessions. Slice 012 adds
 the optional authenticated HTTPS adapter. Slice 013 adds saved desktop
 connections alongside local D-Bus. Slice 014 qualifies separate clients and ships
-a bootable QEMU demo; backup/restore and alpha qualification remain 009.
+a bootable QEMU demo. Slice 009 qualifies database recovery and documents the
+alpha runbook; release tagging/publication remain separate.
 
 ## Product
 
@@ -233,4 +234,5 @@ The interactive NixOS/Openbox demo boots a community and desktop together, with
 fixture-only TLS, an invitation on the clipboard and persistent state. See
 [DEMO.md](../DEMO.md). It needs the host Nix closure and QEMU/KVM; it is not a
 standalone ISO or a qualified VirtualBox image. Resource measurements are fixture
-observations, not production capacity claims. Backup/restore remains 009.
+observations, not production capacity claims. Slice 009 recovery is described in
+[RECOVERY.md](../RECOVERY.md), with acceptance evidence in specs/009-alpha.arf.
