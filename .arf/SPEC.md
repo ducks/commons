@@ -7,7 +7,8 @@ implemented, along with CLI/API forum workflows, profiles/settings and a native
 Tauri/Svelte desktop. Node identity and remote identity/session support are
 implemented with HTTPS transport and saved desktop connections. Separate client
 VMs qualify remote participation, and a graphical QEMU demo is available.
-Backup/restore and alpha qualification remain pending.
+Fresh-machine recovery and the alpha acceptance runbook are qualified for the
+NixOS evaluation environment. Release tagging/publication remain separate.
 
 ## 1. Product and first milestone
 
@@ -560,3 +561,27 @@ sessions persist. Fixture credentials/certificates and passwordless administrati
 make it unsuitable for production. The documented QEMU runner needs the host Nix
 store closure; no standalone ISO or VirtualBox support is claimed. See DEMO.md.
 Slice 009 is the remaining backup/restore and alpha release qualification.
+
+
+### Slice 009 implementation notes
+
+The recovery helpers take a private custom-format PostgreSQL snapshot and restore
+only into an empty database. Restore and identity quarantine commit atomically:
+all local bindings become disabled and all restored invitations/device sessions
+are revoked. Content, principal/community IDs and settings are preserved. Explicit
+administrative rebind uses the expected old UID; remote devices pair anew after
+membership review. Documents and desktop keyrings remain separate backup domains.
+
+The NixOS collaboration unit checks a persistent maintenance marker before any
+activation. Recovery leaves that marker in place across reboot. Runtime systemd
+masking alone did not override the generated NixOS unit in the acceptance test.
+A real three-VM test covers changed/reused UIDs, content/settings preservation,
+quarantine across reboot, rebind, refusal to overwrite data and atomic rollback
+of an unsupported-schema archive. Service logs are checked for fixture credentials
+and content. Trusted archives and the matching release/PostgreSQL major are required.
+
+RECOVERY.md documents reconciliation, diagnostics and rollback. ALPHA.md assembles
+the acceptance suite and a live Linux demo sequence. README includes the implemented
+architecture diagram. This completes the implementation roadmap without tagging,
+publishing or claiming production capacity, browser support, federation or a
+standalone VirtualBox appliance.

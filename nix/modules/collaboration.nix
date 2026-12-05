@@ -175,6 +175,7 @@ in {
     networking.firewall.allowedTCPPorts = lib.optionals cfg.network.enable [ 443 ];
     systemd.services.commons-collaboration = {
       description = "Commons Collaboration";
+      unitConfig.ConditionPathExists = "!/var/lib/commons-recovery/offline";
       wantedBy = lib.optional cfg.network.enable "multi-user.target";
       requires = [ "postgresql.service" "postgresql-setup.service" ];
       after = [ "postgresql.service" "postgresql-setup.service" ];

@@ -1,7 +1,7 @@
 # Commons implementation roadmap
 
 The numbered tasks in specs/ are the machine-readable work items. The product
-contract is [SPEC.md](SPEC.md). Slices 000 through 008 are complete.
+contract is [SPEC.md](SPEC.md). All implementation slices are complete; release tagging and publication are separate.
 
 | ID | Slice | Dependencies | Result |
 |---|---|---|---|
@@ -19,7 +19,7 @@ contract is [SPEC.md](SPEC.md). Slices 000 through 008 are complete.
 | 012 | Network gateway | 011 | Complete: authenticated HTTPS operations, bounded polling and TLS qualification |
 | 013 | Desktop connections | 012 | Complete: inspect/join/switch, isolated workspaces and native keyring sessions |
 | 014 | Network qualification | 013 | Complete: server plus two clients, reboot/access tests and interactive QEMU demo |
-| 009 | Alpha qualification | 014 | Backup/restore and release runbook |
+| 009 | Alpha qualification | 014 | Complete: transactional restore, identity quarantine, fresh-VM recovery and alpha runbook |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
 numeric sorting; the network pivot defers local-only alpha qualification.
@@ -28,7 +28,7 @@ acceptance criteria, checks and a fallback. A fallback is a recovery option,
 not permission to discard data or weaken access controls.
 
 000 through 008 are evidence from the existing repository, not work to redo.
-010 through 014 are complete. 009 (backup/restore and alpha qualification) is next.
+010 through 014 and 009 are complete. No release has been tagged or published.
 
 For every completed slice:
 - Put validation evidence and implementation/merge commits in its ARF context.
