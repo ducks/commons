@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+commons_repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+commons_driver="$commons_repo/result-network-demo/bin/nixos-test-driver"
+[[ -x $commons_driver ]] || { echo 'Build first: nix-shell --run "make network-demo-build"' >&2; exit 1; }
+[[ $# == 0 || ( $# == 1 && $1 == --auto ) ]] || { echo 'Usage: run-network-demo [--auto]' >&2; exit 2; }
+[[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} && -t 0 ]] || { echo 'Run from an interactive terminal in your graphical desktop.' >&2; exit 1; }
+export COMMONS_SHOWCASE_MODE=guided
+if [[ ${1:-} == --auto ]]; then export COMMONS_SHOWCASE_MODE=auto; fi
+commons_parent=${XDG_STATE_HOME:-$HOME/.local/state}/commons/network-demos
+mkdir -p -- "$commons_parent"
+chmod 700 "$commons_parent"
+commons_run=$(mktemp -d "$commons_parent/run-XXXXXXXX")
+# The driver otherwise shares vm-state-alice/bob under the user's runtime directory.
+# Keep Wayland connected to the original compositor after isolating driver state.
+if [[ -n ${WAYLAND_DISPLAY:-} && $WAYLAND_DISPLAY != /* ]]; then
+  export WAYLAND_DISPLAY="${XDG_RUNTIME_DIR:?Wayland requires XDG_RUNTIME_DIR}/$WAYLAND_DISPLAY"
+fi
+mkdir -m 700 "$commons_run/runtime"
+export XDG_RUNTIME_DIR="$commons_run/runtime"
+echo "Demo artifacts and disposable VM state: $commons_run"
+echo "Driver diagnostics: $commons_run/driver.log"
+echo 'Two graphical VMs, 8 GiB configured RAM, four virtual CPUs total.'
+cd -- "$commons_run"
+if "$commons_driver" --no-interactive --output_directory "$commons_run" 2>driver.log; then
+  echo "Demo finished. Screenshots and diagnostics: $commons_run"
+else
+  commons_status=$?
+  echo "Demo failed or was interrupted. Diagnostics: $commons_run/driver.log" >&2
+  tail -n 25 driver.log >&2
+  exit "$commons_status"
+fi

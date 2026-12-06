@@ -1,7 +1,8 @@
 # Commons implementation roadmap
 
 The numbered tasks in specs/ are the machine-readable work items. The product
-contract is [SPEC.md](SPEC.md). All implementation slices are complete; release tagging and publication are separate.
+contract is [SPEC.md](SPEC.md). Slices 000-015 are complete, including the guided network presentation.
+Release tagging and publication are separate.
 
 | ID | Slice | Dependencies | Result |
 |---|---|---|---|
@@ -20,6 +21,7 @@ contract is [SPEC.md](SPEC.md). All implementation slices are complete; release 
 | 013 | Desktop connections | 012 | Complete: inspect/join/switch, isolated workspaces and native keyring sessions |
 | 014 | Network qualification | 013 | Complete: server plus two clients, reboot/access tests and interactive QEMU demo |
 | 009 | Alpha qualification | 014 | Complete: transactional restore, identity quarantine, fresh-VM recovery and alpha runbook |
+| 015 | Network presentation | 009 | Complete: two visible machines, scripted walkthrough and hands-on exploration |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
 numeric sorting; the network pivot defers local-only alpha qualification.

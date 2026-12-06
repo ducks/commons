@@ -44,6 +44,10 @@ Desktop limits and credential requirements are in `applications/desktop/README.m
 
 ## Show that this is Linux, not just a web page
 
+The [scripted network presentation](NETWORK-DEMO.md) now automates joining, chat,
+forum replies and a service outage across two visible VMs. It pauses for narration
+and leaves both machines open for hands-on use.
+
 Use disposable data and rehearse this sequence before recording:
 
 1. Start `./scripts/run-demo` and show the Linux boot into Openbox.

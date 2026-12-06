@@ -1,0 +1,21 @@
+what = "Present two visible Linux VMs communicating through Commons"
+why = "Screenshots of the app hide the Linux runtime and do not demonstrate live network participation."
+how = "Reuse the native WebKit driver on real graphical guest desktops, with a guided two-machine presentation and the same scenario qualified unattended."
+backup = "Disposable isolated test-driver machines; keep the previous single-VM demo available."
+
+[context]
+id = "015-network-showcase"
+status = "complete"
+depends_on = ["009-alpha"]
+branch = "feat/network-showcase"
+acceptance = ["Two visible Linux guests, with only Alice hosting the collaboration service", "Separate remote identities exchange chat and forum content over HTTPS", "Guided service outage and reconnect preserve existing content", "Launcher keeps both machines available for hands-on use until explicit exit", "Same scenario passes unattended and captures full desktop screenshots"]
+validation = ["Real two-machine NixOS acceptance", "Build interactive driver and inspect native screenshots", "Shell syntax and normal repository checks"]
+
+
+evidence = "Final two-machine graphical NixOS acceptance passed in 31.79s: real native UI enrollment, independent remote profiles/keyring sessions, chat/forum exchange, maintenance clearing and reconnect. Twelve full Linux desktop screenshots captured and representative chat/forum frames inspected. Built the interactive QEMU driver. Actual launcher rehearsals under offscreen X11 passed automatic mode in 66.58s and guided mode in 48.08s, including final hands-on prompt and shutdown. Final explicit stdout prompt and EOF/error cleanup were smoke-tested after separating diagnostics into driver.log. Invalid arguments and non-interactive invocation are rejected. Shell syntax, Python compilation, Nix driver type/lint checks, repository lint and 16-task dependency validation passed."
+validation_logs = ["/tmp/commons-showcase-prompts.log", "/tmp/commons-showcase-final.log", "/tmp/commons-showcase-rehearsal.log", "/tmp/commons-showcase-guided-final.log", "/tmp/commons-showcase-prompt.log"]
+vm_outputs = ["/nix/store/7116jix9gpizps5bcqh7mi95kd44bdzg-vm-test-run-commons-network-showcase", "/nix/store/82sqrarlrs2wy2l5qxbi8bx1cnnm974s-nixos-test-driver-commons-network-showcase"]
+screenshots = ["result-network-demo-test/03-network-chat-alice.png", "result-network-demo-test/03-network-chat-bob.png", "result-network-demo-test/04-network-forum-alice.png", "result-network-demo-test/05-service-offline-bob.png", "result-network-demo-test/06-reconnected-bob.png"]
+limitations = ["Two graphical guests allocate 8 GiB RAM and four vCPUs; Nix/KVM host and Nix store closure required", "Guest automation, fixture TLS and passwordless sudo are demo-only; do not expose or store private data", "Fresh isolated run each launch; state/artifacts retained for manual cleanup, no resume workflow", "One-hour driver limit includes narration and hands-on time", "Graphical host rehearsal used X11/Xvfb, not every host compositor; Wayland socket path preserved when isolating runtime state", "No live video recording generated; the launcher can be recorded using the host desktop recorder"]
+
+implementation_commit = "2052fa58a5e26c5ff621e98b69864997f7701588"

@@ -1,5 +1,9 @@
 # Try Commons
 
+For two visible machines exchanging messages with a guided script, use the
+[network presentation](NETWORK-DEMO.md). This guide covers the single-VM demo.
+
+
 This disposable NixOS VM boots into Openbox with the native Commons application
 and a short joining guide. It includes its own HTTPS community, PostgreSQL,
 demo certificate authority and keyring. No host users or services are modified.
