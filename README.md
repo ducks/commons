@@ -57,6 +57,8 @@ toolkit remain future possibilities.
 ## Development
 
 Enter `nix-shell`, then use `make test`, `make lint` and `make install-hooks`.
+For a guided two-machine presentation, see [NETWORK-DEMO.md](NETWORK-DEMO.md).
+
 See [ALPHA.md](ALPHA.md) for the acceptance and live-demo runbook,
 [RECOVERY.md](RECOVERY.md) for database backup and identity reconciliation,
 and [DEMO.md](DEMO.md) to boot the graphical QEMU demo.

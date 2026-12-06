@@ -585,3 +585,21 @@ the acceptance suite and a live Linux demo sequence. README includes the impleme
 architecture diagram. This completes the implementation roadmap without tagging,
 publishing or claiming production capacity, browser support, federation or a
 standalone VirtualBox appliance.
+
+
+### Slice 015 network presentation
+
+NETWORK-DEMO.md and scripts/run-network-demo provide a guided two-window QEMU
+presentation. Alice hosts the HTTPS community and a native desktop; Bob runs only
+a desktop. Both enroll as remote participants with separate keyring credentials.
+The same scenario proves bidirectional chat, forum replies, maintenance-mode
+clearing and reconnection, then waits for hands-on use. Guest terminals show
+hostnames and network interfaces so the Linux boundary remains visible.
+
+The fixture uses full graphical Openbox guests, with guest-loopback WebKit control
+for scripted UI actions. Production desktop settings are unchanged. Each launch
+isolates VM state and artifacts, preserving the host compositor socket path on
+Wayland. The driver enforces a one-hour limit. No host bridge or service deployment
+is needed; 8 GiB RAM is allocated across two guests. Unattended acceptance and an
+offscreen graphical rehearsal exercise the real packaged apps. This is a demo
+workflow, not a new distribution, public release or video recording.

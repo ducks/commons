@@ -2,7 +2,7 @@
 lint:
 	git diff --check
 	git diff --cached --check
-	bash -n scripts/backup-collaboration scripts/restore-collaboration scripts/run-demo
+	bash -n scripts/backup-collaboration scripts/restore-collaboration scripts/run-demo scripts/run-network-demo
 	@for file in shell.nix nix/*.nix nix/modules/*.nix; do [ ! -f "$$file" ] || nix-instantiate --parse "$$file" >/dev/null || exit; done
 	@if [ -f Cargo.toml ]; then cargo fmt --all -- --check && cargo fmt --manifest-path applications/desktop/src-tauri/Cargo.toml -- --check && cargo clippy --workspace --all-targets -- -D warnings; fi
 test:
@@ -61,3 +61,9 @@ demo-run: demo-build
 .PHONY: recovery-vm-test
 recovery-vm-test:
 	nix-build nix/recovery-test.nix -o result-recovery-test
+
+.PHONY: network-demo-build network-demo-test
+network-demo-build:
+	nix-build nix/showcase.nix -A driverInteractive -o result-network-demo
+network-demo-test:
+	nix-build nix/showcase.nix -o result-network-demo-test
