@@ -17,6 +17,13 @@ Slice 018 adds root-only remote member/device inventory for account recovery.
 It is bounded administrative D-Bus/CLI access, not a public member directory or
 an audit log. No credential material is returned.
 
+The next planned milestone is participant ease of use, defined in [UX.md](UX.md)
+and slices 019-023. It prioritizes joining, everyday navigation, composing and
+recovery over new applications or infrastructure. These UX changes are unimplemented;
+the current behavior described below remains the baseline until each slice passes.
+The future draft policy is bounded process-local state, not persistent offline
+storage; access-loss clearing and credential isolation remain mandatory.
+
 ## 1. Product and first milestone
 
 Commons is its own Linux-based content and collaboration product. It is not

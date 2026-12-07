@@ -1,0 +1,13 @@
+what = "Make first launch and invitation joining understandable"
+why = "Remote-only participants currently start on the local service and must assemble address, IDs, invitation and keyring details themselves."
+how = "Implement the welcome/returning state model and bounded private invitation paste flow in UX.md; retain manual entry and explicit identity acceptance."
+backup = "Retain the preceding qualified slice; do not weaken authorization, identity pinning, idempotency or credential storage to simplify the UI."
+
+[context]
+id = "019-first-run"
+status = "planned"
+depends_on = ["018-account-inventory"]
+branch = "feat/first-run"
+spec = ".arf/UX.md"
+acceptance = ["Remote-only first run shows Join rather than a failing local workspace; usable local access and returning selections remain available","Versioned private invitation export/paste has strict byte and field limits, verifies TLS and expected IDs before redemption, and leaves the existing CLI format unchanged by default","Keyring readiness is checked before redemption; temporary access is explicit and no enrollment is silently repeated","Successful join offers a skippable profile step and distinguishes no membership from load failure"]
+validation = ["Native fresh/returning/local-only journeys and screenshots","Malformed/oversized invitation, wrong identity, duplicate join, locked keyring and interrupted enrollment tests"]
