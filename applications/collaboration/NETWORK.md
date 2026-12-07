@@ -8,6 +8,14 @@ There is no server-to-server federation or remote Documents API.
 
 ## Enable on NixOS
 
+For a complete installation, see [INSTALL.md](../../INSTALL.md). Set
+`network.enableACME = true` instead of certificate/key paths to use NixOS-managed
+HTTP-01 issuance and renewal. Configure `security.acme.acceptTerms` and a contact
+email separately. ACME mode opens port 80 for challenges and HTTPS redirects,
+alongside port 443; runtime certificate paths and ACME are mutually exclusive.
+
+For externally managed certificates:
+
 ```nix
 services.commons.collaboration = {
   enable = true;
@@ -27,7 +35,7 @@ and read both files. For the default NixOS nginx account, use root:nginx ownersh
 0750 on the directory and 0640 on the PEM files; preserve this access on renewal.
 Never make the private key world-readable or embed it in a Nix expression.
 The module starts Collaboration at boot, configures nginx on HTTPS port 443, and
-opens that firewall port. It does not open port 80 or provision ACME automatically.
+opens that firewall port. This manual mode does not open port 80 or provision ACME.
 The upstream binds only 127.0.0.1 (default port 4891); it is not a public plaintext
 API. Without network.enable the service remains D-Bus-only and gains no IP socket
 families in its systemd sandbox.

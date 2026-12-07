@@ -1,7 +1,7 @@
 # Commons implementation roadmap
 
 The numbered tasks in specs/ are the machine-readable work items. The product
-contract is [SPEC.md](SPEC.md). Slices 000-016 are complete, including the guided network presentation and shareable demo assets.
+contract is [SPEC.md](SPEC.md). Slices 000-017 are complete, including the guided network presentation, shareable demo assets and NixOS installation workflow.
 Release tagging and publication are separate.
 
 | ID | Slice | Dependencies | Result |
@@ -23,6 +23,7 @@ Release tagging and publication are separate.
 | 009 | Alpha qualification | 014 | Complete: transactional restore, identity quarantine, fresh-VM recovery and alpha runbook |
 | 015 | Network presentation | 009 | Complete: two visible machines, scripted walkthrough and hands-on exploration |
 | 016 | Sharing assets | 015 | Complete: experiment introduction, screenshot gallery, rendered architecture and rebuildable share pack |
+| 017 | NixOS installation | 016 | Complete: installation guide, ACME issuance/renewal, server/client examples and fresh-machine qualification |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
 numeric sorting; the network pivot defers local-only alpha qualification.

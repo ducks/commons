@@ -16,7 +16,7 @@ op = command['op']
 if op == 'join':
     invite = json.loads(Path('/tmp/showcase-invite.json').read_text())
     app.click('Add community')
-    app.field('Community address', 'https://alice')
+    app.field('Community address', command.get('address', 'https://alice'))
     app.click('Inspect community')
     app.has(invite['node_id'])
     app.field('Invitation secret', invite['secret'])
@@ -36,6 +36,8 @@ elif op == 'has':
     app.has(command['text'])
 elif op == 'absent':
     app.wait(f'!document.body.innerText.includes({json.dumps(command["text"])})')
+elif op == 'screenshot':
+    app.screenshot(command['name'])
 elif op == 'start':
     pass
 else:

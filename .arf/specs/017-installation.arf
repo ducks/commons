@@ -1,0 +1,17 @@
+what = "Install a Commons community and desktop using non-demo NixOS configuration"
+why = "Demo guests prove application behavior but leave operators to assemble certificate management, initial scope ownership and invitations from scattered guides."
+how = "Add opt-in NixOS ACME integration, reviewed server/client examples, an end-to-end installation guide and fresh-VM qualification using a real local ACME authority."
+backup = "Retain manual runtime certificate paths and the existing isolated demo; do not deploy to the host or request public certificates during tests."
+
+[context]
+id = "017-installation"
+status = "complete"
+depends_on = ["016-sharing"]
+branch = "feat/nixos-installation"
+acceptance = ["Examples contain no demo passwords, autologin, fixture keys or automation", "ACME and externally managed certificate modes are mutually exclusive", "Fresh server obtains a certificate through HTTP-01 and presents it over verified HTTPS", "Operator follows documented binding/scope/invitation commands and a separate native desktop joins", "Service reboot preserves identity and joined content", "Guide covers DNS, firewall, keyring, renewal, backups, upgrades and current limitations"]
+validation = ["NixOS module configuration checks for TLS modes", "Fresh server/desktop/ACME VM acceptance", "Existing manual-certificate gateway regression", "Normal lint and ARF validation"]
+evidence = "Fresh three-VM installation acceptance passed in 214.93 seconds: real Pebble HTTP-01 issuance and forced renewal, served-certificate fingerprint match, verified discovery, HTTP redirect, blocked external backend/database ports, private key permissions, explicit operator binding and scope creation, native invitation enrollment, bidirectional chat, forum creation, and shutdown/start preserving identity, session and content. Three native screenshots captured and forum/reconnected views inspected. Existing manual-certificate gateway suite passed sequentially in 72.85 seconds with its normal deadlines unchanged. TLS-mode configuration checks and normal lint passed; documentation links, Python compilation and 18 acyclic ARF tasks validated."
+validation_logs = ["/tmp/commons-installation-qualified-2.log", "/tmp/commons-installation-regression-2.log"]
+vm_outputs = ["/nix/store/43l1hihgpddkdayrslcfvx34gcfgx2lm-vm-test-run-commons-nixos-installation", "/nix/store/k4i42zldgvaxmpimfss2m1p99hchg5zh-vm-test-run-commons-https-gateway"]
+screenshots = ["result-installation-test/commons-screenshots/installation-chat.png", "result-installation-test/commons-screenshots/installation-forum.png", "result-installation-test/commons-screenshots/installation-reconnected.png"]
+limitations = ["Local ACME authority qualifies protocol and renewal integration; no real public DNS/NAT or public certificate issuance attempted", "Test-only desktop automation and keyring unlock do not qualify every graphical login configuration", "Earlier test setup failures fixed: asynchronous send readback, UUID retry key, and driver shell reconnect during reboot; final test uses explicit shutdown/start", "Initial concurrent gateway run hit an existing request deadline; sequential rerun passed without deadline changes", "No deployment, release tag or push implied"]

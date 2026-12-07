@@ -44,6 +44,9 @@ toolkit remain future possibilities.
 
 ## Development
 
+To install on existing NixOS machines, see [INSTALL.md](INSTALL.md) for a server
+with managed TLS, initial provisioning, and a separate desktop client.
+
 Enter `nix-shell`, then use `make test`, `make lint` and `make install-hooks`.
 For a guided two-machine presentation, see [NETWORK-DEMO.md](NETWORK-DEMO.md).
 

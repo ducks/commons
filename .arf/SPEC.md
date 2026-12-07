@@ -1,6 +1,6 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-12-04.
+Status: implementation plan, updated 2026-12-07.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
 implemented, along with CLI/API forum workflows, profiles/settings and a native
@@ -9,6 +9,10 @@ implemented with HTTPS transport and saved desktop connections. Separate client
 VMs qualify remote participation, and a graphical QEMU demo is available.
 Fresh-machine recovery and the alpha acceptance runbook are qualified for the
 NixOS evaluation environment. Release tagging/publication remain separate.
+Slice 017 adds an installation workflow for existing NixOS hosts, with opt-in
+ACME-managed TLS and separate server/desktop examples. Qualification uses a local
+ACME authority; public DNS, routing and public certificate issuance require an
+operator deployment. This does not create a distribution installer or hosted service.
 
 ## 1. Product and first milestone
 

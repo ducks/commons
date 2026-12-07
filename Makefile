@@ -3,7 +3,7 @@ lint:
 	git diff --check
 	git diff --cached --check
 	bash -n scripts/backup-collaboration scripts/restore-collaboration scripts/run-demo scripts/run-network-demo
-	@for file in shell.nix nix/*.nix nix/modules/*.nix; do [ ! -f "$$file" ] || nix-instantiate --parse "$$file" >/dev/null || exit; done
+	@for file in shell.nix nix/*.nix nix/modules/*.nix examples/nixos/*.nix; do [ ! -f "$$file" ] || nix-instantiate --parse "$$file" >/dev/null || exit; done
 	@if [ -f Cargo.toml ]; then cargo fmt --all -- --check && cargo fmt --manifest-path applications/desktop/src-tauri/Cargo.toml -- --check && cargo clippy --workspace --all-targets -- -D warnings; fi
 test:
 	cargo build --workspace
@@ -74,3 +74,9 @@ architecture-diagram:
 	dot -Tsvg docs/media/commons-architecture.dot -o docs/media/commons-architecture.svg
 share-pack:
 	python3 scripts/build-share-pack.py
+
+.PHONY: installation-vm-test installation-config-test
+installation-config-test:
+	nix-instantiate --eval --strict nix/installation-config-test.nix
+installation-vm-test:
+	nix-build nix/installation-test.nix -o result-installation-test
