@@ -14,3 +14,4 @@ evidence = "Workspace tests, Documents D-Bus regression, formatting and Clippy p
 validation_logs = ["/tmp/commons-inventory-checks.log", "/tmp/commons-inventory-vm.log"]
 vm_outputs = ["/nix/store/cc7may643c37rwp6s33yqf03kvqpvkhd-vm-test-run-commons-remote-identity"]
 limitations = ["Root-only local administration; no HTTP endpoint, public directory or desktop administration UI", "UUID pagination is current state, not a snapshot; concurrent earlier insertions require rescanning", "Session activity means authentication eligibility at query time, not online presence", "Expired/revoked sessions may be pruned by enrollment; inventory is not a permanent audit log", "Display names and device labels are user-supplied and not identity proof"]
+implementation_commit = "f25576c"
