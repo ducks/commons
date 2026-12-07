@@ -1,0 +1,14 @@
+what = "Make the public Commons experiment understandable and shareable from its checkout"
+why = "The architecture export and screenshots existed only outside the repository, leaving visitors without the demonstrated desktop context."
+how = "Track reviewed demo captures and one diagram source, embed them in the README, and provide pinned rendering and a share-pack command."
+backup = "Keep the existing network demo and acceptance evidence unchanged."
+
+[context]
+id = "016-sharing"
+status = "complete"
+depends_on = ["015-network-showcase"]
+branch = "feat/shareable-demo-assets"
+acceptance = ["README explains the experiment and displays the real desktop and architecture", "Gallery distinguishes captured evidence from current execution and explains terminals", "Pinned toolchain renders diagram and share command packages all reviewed assets"]
+validation = ["Render and inspect diagram", "Build archive and verify contents against source files", "Check documentation links and normal repository lint"]
+evidence = "Pinned Graphviz rendered PNG/SVG successfully; PNG visually inspected. Share archive passed CRC checks and all nine entries matched their source bytes. README/gallery local links resolve. All 17 ARF tasks parse with valid dependency references. Repository lint including Rust formatting/Clippy and Nix parsing passed. Existing VM captures reused with explicit date and provenance; no runtime changes or new VM acceptance claimed."
+implementation_commit = "c791b2b"
