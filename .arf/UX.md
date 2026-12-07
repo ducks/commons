@@ -1,7 +1,8 @@
 # Commons UX milestone: easy to join, easy to use, clear to recover
 
-Status: proposed implementation, 2026-12-07. No UI behavior in this document is
-claimed as shipped. Slices 000-018 remain the implemented baseline.
+Status: slice 019 implemented and qualified, 2026-12-07. Slices 020-023 remain
+planned. The acceptance evidence for 019 is in specs/019-first-run.arf; automated
+checks do not replace the participant study planned in 023.
 
 Ease of use is the priority for the next milestone. An invited participant should
 be able to join, recognize where they are, have a conversation, return later, and
@@ -33,7 +34,7 @@ style.css, the desktop credential guide, and the recorded demo/installation imag
 | App always selects This computer and mounts its service workspace | Remote-only installation opens on a failure/reconnect screen | 019: intentional first-run and returning states |
 | Join exposes node/community UUIDs, capabilities, invitation secret and keyring vocabulary | Participant must understand infrastructure before talking | 019: one private invitation handoff, clear review, optional technical details |
 | Connection tools and principal ID fragment remain above conversations | Setup and removal compete with daily actions | 020: compact community switcher and connection settings |
-| No human community name beyond hostname | People need to recognize the destination | 019/020: explicit local label with hostname always available; no implied verified server name |
+| No human community name beyond hostname | People need to recognize the destination | 020: explicit local label with hostname always available; no implied verified server name |
 | Conversation and tab changes call clearView, clearing draft/reply/edit state | Ordinary navigation loses work | 021: bounded in-memory draft handling and clear discard rules |
 | Replies show a UUID fragment; mentions enumerate only authors in the current page | Context and recipient selection are hard to understand | 021: authorized reply preview and truthful mention scope |
 | Message browsing starts with the ordinary chronological page; list pagination is Next/Refresh | Catching up and returning from a topic are cumbersome | 020: bounded recent/unread entry and clear history navigation |
@@ -68,7 +69,9 @@ revision-aware edits, explicit credential storage and failure clearing.
   label and a clear Join action. Fetch discovery over verified HTTPS and compare
   the bundle's expected IDs before sending the secret. Manual entry remains
   trust-on-first-use with IDs available in details and explicit acceptance.
-  An invitation's label is untrusted text, not a certificate or identity proof.
+  Slice 019 ships hostname review; optional local labels are deferred to 020's
+  connection settings. An invitation's label would be untrusted text, not a
+  certificate or identity proof.
 - Explain **Remember this device** in ordinary language. Perform a keyring
   readiness check before consuming an invitation when remembering is selected.
   If unavailable, offer unlock/retry or explicit temporary access. Never silently
