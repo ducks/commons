@@ -1,0 +1,13 @@
+what = "Keep conversation context and unsent work understandable"
+why = "Conversation switches discard drafts and UUID reply fragments and generic banners obscure message state."
+how = "Implement bounded process-local drafts, authorized reply previews and contextual send/error states; preserve idempotency and revision semantics."
+backup = "Retain the preceding qualified slice; do not weaken authorization, identity pinning, idempotency or credential storage to simplify the UI."
+
+[context]
+id = "021-composing"
+status = "planned"
+depends_on = ["020-daily-navigation"]
+branch = "feat/composing"
+spec = ".arf/UX.md"
+acceptance = ["Drafts are isolated by community/principal/conversation with explicit finite limits and visible discard or eviction behavior","New-message, edit and uncertain-send state cannot be confused or transferred to another scope","Reply previews are authorized, bounded and handle removed/inaccessible references without leaking content","Ctrl+Enter submits, Enter inserts a newline and IME composition never submits unexpectedly","Unknown outcomes retry the original payload/key; rejected edits and topic closure retain clear user choices","Hide and destructive draft discard explain consequences without promising unsupported undo"]
+validation = ["Native draft/navigation, reply, keyboard and IME checks","Real timeout/retry, revision conflict, access loss and removal tests plus screenshots"]

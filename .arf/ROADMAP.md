@@ -4,6 +4,10 @@ The numbered tasks in specs/ are the machine-readable work items. The product
 contract is [SPEC.md](SPEC.md). Slices 000-018 are complete, including the guided network presentation, shareable demo assets, NixOS installation and account recovery inventory.
 Release tagging and publication are separate.
 
+The next milestone is [participant ease of use](UX.md). Slices 019-023 are planned,
+not implemented. Start with 019; do not add more product features before reviewing
+the integrated journey. Human usability evidence is separate from automated tests.
+
 | ID | Slice | Dependencies | Result |
 |---|---|---|---|
 | 000 | Documents foundation | none | Existing file service, CLI and NixOS proof |
@@ -25,6 +29,11 @@ Release tagging and publication are separate.
 | 016 | Sharing assets | 015 | Complete: experiment introduction, screenshot gallery, rendered architecture and rebuildable share pack |
 | 017 | NixOS installation | 016 | Complete: installation guide, ACME issuance/renewal, server/client examples and fresh-machine qualification |
 | 018 | Account inventory | 017 | Complete: bounded root-only member/session discovery for pairing and revocation |
+| 019 | First run and joining | 018 | Planned: clear welcome/returning states, private invitation handoff and credential choices |
+| 020 | Daily navigation | 019 | Planned: community context, bounded catch-up, history navigation and consistent shell |
+| 021 | Composing | 020 | Planned: bounded in-memory drafts, contextual replies, explicit send outcomes and safe actions |
+| 022 | Recovery | 021 | Planned: actionable failures, same-account reauthentication and connection/settings clarity |
+| 023 | Usability qualification | 022 | Planned: integrated native/accessibility checks and recorded first-time participant trials |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
 numeric sorting; the network pivot defers local-only alpha qualification.

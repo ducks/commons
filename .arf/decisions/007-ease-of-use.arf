@@ -1,0 +1,9 @@
+what = "Prioritize an understandable participant journey before expanding Commons features"
+why = "The architecture and installation paths work, but users still encounter service vocabulary, draft loss during navigation and awkward session recovery. Ease of use is the next priority."
+how = "Use UX.md as the next milestone contract: first run, everyday navigation, composing, recovery and separately recorded human usability evidence. Preserve authorization and credential guarantees."
+backup = "Keep the qualified 000-018 baseline and implement independently reviewable slices; do not claim planned UX as shipped."
+
+[context]
+status = "accepted"
+spec = ".arf/UX.md"
+baseline = "d52664a"

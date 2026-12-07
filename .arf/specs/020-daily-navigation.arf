@@ -1,0 +1,13 @@
+what = "Make community switching and catching up predictable"
+why = "Connection maintenance dominates the shell and chronological paging makes everyday navigation cumbersome."
+how = "Implement the compact shell and bounded recent/unread navigation described in UX.md; define any necessary authorized API change before coding."
+backup = "Retain the preceding qualified slice; do not weaken authorization, identity pinning, idempotency or credential storage to simplify the UI."
+
+[context]
+id = "020-daily-navigation"
+status = "planned"
+depends_on = ["019-first-run"]
+branch = "feat/daily-navigation"
+spec = ".arf/UX.md"
+acceptance = ["Community/account remain identifiable while connection maintenance moves into settings","Switching restores in-memory location and history state only after authorization; multi-page lists have clear return paths","Recent or unread entry and Latest use a documented bounded request budget independent of total channel length","Explicit marking affects displayed positions only; loading/empty/no-access/failure states are distinct","Theme and keyboard focus behavior cover the entire shell in wide and narrow native windows"]
+validation = ["Large-history real-service request-budget test","Two-community native navigation, unread/access-loss regression and screenshots"]

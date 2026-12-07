@@ -1,0 +1,13 @@
+what = "Guide participants through connection and account recovery"
+why = "Expired sessions currently require removal/rejoining and several failure states offer the same reconnect action."
+how = "Implement UX.md recovery states and a dedicated same-account credential replacement operation with interruption-safe storage."
+backup = "Retain the preceding qualified slice; do not weaken authorization, identity pinning, idempotency or credential storage to simplify the UI."
+
+[context]
+id = "022-recovery"
+status = "planned"
+depends_on = ["021-composing"]
+branch = "feat/recovery"
+spec = ".arf/UX.md"
+acceptance = ["Outage, rate limit, locked keyring, expired/revoked credentials, identity mismatch and access loss have distinct actionable states","Pairing replacement verifies pinned node/community and returned principal before installing the credential","Interrupted enrollment/keyring replacement and lost responses cannot silently change accounts or mix workspace state","Removal confirmation distinguishes local cleanup from confirmed remote revocation and supports incomplete-cleanup retry","Community profile/preferences and device connection settings are distinct; supported timezone selection and conflict recovery are understandable"]
+validation = ["Real service and keyring fault/restart tests with credential redaction checks","Native keyboard recovery, identity mismatch and cross-community isolation scenarios with screenshots"]

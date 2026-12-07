@@ -1,0 +1,13 @@
+what = "Qualify the complete participant journey and record first-use observations"
+why = "Passing API and scripted UI checks does not establish that a new participant can understand Commons unaided."
+how = "Run the integrated technical matrix and three first-time participant trials specified in UX.md, keeping their evidence separate."
+backup = "Retain the preceding qualified slice; do not weaken authorization, identity pinning, idempotency or credential storage to simplify the UI."
+
+[context]
+id = "023-usability-qualification"
+status = "planned"
+depends_on = ["022-recovery"]
+branch = "feat/usability-qualification"
+spec = ".arf/UX.md"
+acceptance = ["Fresh/returning two-client journeys pass with default/non-default settings, empty/multi-page histories and relevant failures","Keyboard, assistive-technology spot check, 200 percent text scaling, light/dark/system and narrow-window evidence is recorded","Three first-time trials with the app installed and a reachable prepared community record completion, assistance and wrong turns; at least two join/send within five minutes without terminal or hints, and all identify current community/account","Unannounced draft loss during supported navigation, duplicate send, wrong-community write or unsafe recovery blocks signoff; documented clearing is evaluated for clear messaging","Human validation remains explicitly pending if unavailable; prioritized follow-ups and reproducible screenshots accompany results"]
+validation = ["Integrated native two-client walkthrough and request-bound checks","Manual accessibility and first-use observations using synthetic data"]
