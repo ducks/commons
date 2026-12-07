@@ -102,6 +102,7 @@ in {
     network = {
       enable = lib.mkEnableOption "the Commons HTTPS API through nginx";
       hostName = lib.mkOption { type = lib.types.str; default = ""; description = "TLS hostname of this community node."; };
+      enableACME = lib.mkEnableOption "NixOS-managed ACME certificates using HTTP-01 on port 80; configure security.acme terms and contact separately";
       certificateFile = lib.mkOption { type = lib.types.nullOr lib.types.str; default = null; description = "Runtime PEM certificate path; managed outside the Nix store."; };
       keyFile = lib.mkOption { type = lib.types.nullOr lib.types.str; default = null; description = "Runtime private-key path; never embed private keys in Nix expressions."; };
       port = lib.mkOption { type = lib.types.port; default = 4891; description = "Loopback HTTP upstream port; only nginx exposes HTTPS."; };
@@ -122,8 +123,10 @@ in {
   };
   config = lib.mkIf cfg.enable {
     assertions = [{
-      assertion = !cfg.network.enable || (cfg.network.hostName != "" && cfg.network.certificateFile != null && cfg.network.keyFile != null);
-      message = "Commons HTTPS requires a hostname and runtime TLS certificate/key paths.";
+      assertion = !cfg.network.enable || (cfg.network.hostName != "" &&
+        (if cfg.network.enableACME then cfg.network.certificateFile == null && cfg.network.keyFile == null
+         else cfg.network.certificateFile != null && cfg.network.keyFile != null));
+      message = "Commons HTTPS requires a hostname and either enableACME or runtime certificate/key paths, never both.";
     } {
       assertion = !cfg.network.enable || cfg.network.maxResponseBytes >= cfg.maxMessageBytes * 12 + 16384;
       message = "Commons HTTP response budget must fit an escaped message plus metadata.";
@@ -156,9 +159,11 @@ in {
     services.nginx = lib.mkIf cfg.network.enable {
       enable = true;
       virtualHosts.${cfg.network.hostName} = {
-        onlySSL = true;
-        sslCertificate = cfg.network.certificateFile;
-        sslCertificateKey = cfg.network.keyFile;
+        onlySSL = !cfg.network.enableACME;
+        forceSSL = cfg.network.enableACME;
+        enableACME = cfg.network.enableACME;
+        sslCertificate = lib.mkIf (!cfg.network.enableACME) cfg.network.certificateFile;
+        sslCertificateKey = lib.mkIf (!cfg.network.enableACME) cfg.network.keyFile;
         extraConfig = "access_log off; error_page 413 = @commons_body_too_large; client_max_body_size ${toString cfg.network.maxRequestBytes}; client_body_timeout ${toString cfg.network.timeoutSeconds}s; client_header_timeout ${toString cfg.network.timeoutSeconds}s;";
         locations."@commons_body_too_large".extraConfig = ''
           default_type application/json;
@@ -172,7 +177,8 @@ in {
         };
       };
     };
-    networking.firewall.allowedTCPPorts = lib.optionals cfg.network.enable [ 443 ];
+    networking.firewall.allowedTCPPorts = lib.optionals cfg.network.enable
+      ([ 443 ] ++ lib.optional cfg.network.enableACME 80);
     systemd.services.commons-collaboration = {
       description = "Commons Collaboration";
       unitConfig.ConditionPathExists = "!/var/lib/commons-recovery/offline";

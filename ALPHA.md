@@ -7,6 +7,8 @@ federate. There is no Discourse compatibility layer, browser frontend, standalon
 ISO or qualified VirtualBox image. This document is a qualification runbook, not
 a published release announcement.
 
+For installation on existing hosts rather than demo VMs, follow [INSTALL.md](INSTALL.md).
+
 ## Reproduce the acceptance evidence
 
 From the pinned repository checkout on a Nix/KVM host:
@@ -18,6 +20,7 @@ nix-shell --run 'make desktop-vm-test'
 nix-shell --run 'make remote-identity-vm-test && make gateway-vm-test'
 nix-shell --run 'make desktop-connections-vm-test && make network-vm-test'
 nix-shell --run 'make recovery-vm-test'
+nix-shell --run 'make installation-config-test && make installation-vm-test'
 nix-shell --run 'make demo-build && make demo-vm-test'
 ```
 
