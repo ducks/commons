@@ -1,11 +1,11 @@
 what = "Make community switching and catching up predictable"
 why = "Connection maintenance dominates the shell and chronological paging makes everyday navigation cumbersome."
-how = "Implement the compact shell and bounded recent/unread navigation described in UX.md; define any necessary authorized API change before coding."
+how = "Implement the compact shell and bounded recent/unread navigation described in UX.md; use the authorized bounded query contract in MESSAGE-WINDOWS.md."
 backup = "Retain the preceding qualified slice; do not weaken authorization, identity pinning, idempotency or credential storage to simplify the UI."
 
 [context]
 id = "020-daily-navigation"
-status = "planned"
+status = "in-progress"
 depends_on = ["019-first-run"]
 branch = "feat/daily-navigation"
 spec = ".arf/UX.md"

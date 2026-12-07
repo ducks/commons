@@ -173,6 +173,7 @@ pub trait Collaboration {
     fn send_bot_message(&self, request: SendBotMessage) -> Result<MessageEnvelope, AccessError>;
     fn get_message(&self, id: &str) -> Result<MessageEnvelope, AccessError>;
     fn list_messages(&self, query: MessageQuery) -> Result<MessagePage, AccessError>;
+    fn get_message_window(&self, query: MessageWindowQuery) -> Result<MessageWindow, AccessError>;
     fn edit_message(&self, request: EditMessage) -> Result<MessageEnvelope, AccessError>;
     fn hide_message(
         &self,

@@ -175,6 +175,23 @@ pub struct EditMessage {
     pub text: String,
 }
 
+/// A bounded positional window; reading never advances the caller's read marker.
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
+#[derive(Debug, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct MessageWindowQuery {
+    pub conversation_id: String,
+    pub direction: String,
+    pub anchor: u64,
+}
+#[cfg_attr(feature = "network", derive(schemars::JsonSchema))]
+#[derive(Debug, Serialize, Deserialize, Type)]
+pub struct MessageWindow {
+    pub items: Vec<MessageEnvelope>,
+    pub has_older: bool,
+    pub has_newer: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

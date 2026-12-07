@@ -33,6 +33,7 @@ in pkgs.testers.runNixOSTest {
     systemd.services.desktop-bob = session "bob" ":12" "4446";
     environment.systemPackages = with pkgs; [ python3 dbus glib xorg.xwininfo xdotool scrot desktop-file-utils ];
     environment.etc."desktop-native.py".source = ../tests/desktop-native.py;
+    environment.etc."navigation-native.py".source = ../tests/navigation-native.py;
     fonts.packages = [ pkgs.noto-fonts ];
     virtualisation.memorySize = 6144;
     virtualisation.cores = 4;
@@ -58,7 +59,11 @@ in pkgs.testers.runNixOSTest {
     machine.wait_for_open_port(4445)
     machine.wait_for_open_port(4446)
     machine.succeed("desktop-file-validate /run/current-system/sw/share/applications/commons.desktop")
-    machine.succeed("python3 /etc/desktop-native.py", timeout=600)
+    try:
+        machine.succeed("python3 /etc/desktop-native.py", timeout=600)
+    except Exception:
+        print(machine.succeed("journalctl -u commons-collaboration -u desktop-alice -u desktop-bob --no-pager -n 150"))
+        raise
     machine.copy_from_vm("/tmp/commons-screenshots", "screenshots")
   '';
 }

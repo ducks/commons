@@ -20,8 +20,11 @@ an audit log. No credential material is returned.
 The current milestone is participant ease of use, defined in [UX.md](UX.md)
 and slices 019-023. Slice 019 implements first-run welcome and returning selection,
 bounded private invitation export/paste, credential choices and optional profile setup.
-Slices 020-023 remain planned: everyday navigation, composing, recovery and usability
-qualification take priority over new applications or infrastructure.
+Slice 020 adds compact community settings, local labels, authorized location
+restoration and bounded recent/history message windows. Its query and request
+budgets are defined in [MESSAGE-WINDOWS.md](MESSAGE-WINDOWS.md).
+Slices 021-023 remain planned: composing, recovery and usability qualification
+take priority over new applications or infrastructure.
 The future draft policy is bounded process-local state, not persistent offline
 storage; access-loss clearing and credential isolation remain mandatory.
 

@@ -29,6 +29,7 @@ operations! {
     Conversation { id: String } => Conversation,
     Topic { id: String } => ForumTopic,
     Messages { id: String, cursor: String, limit: u32 } => MessagePage,
+    MessageWindow { id: String, direction: String, anchor: u64 } => MessageWindow,
     Message { id: String } => MessageEnvelope,
     Send { id: String, key: String, text: String, reply: String, chat: bool, mentions: Vec<String> } => MessageEnvelope,
     OpenTopic { space: String, title: String, text: String, key: String } => OpenedTopic,

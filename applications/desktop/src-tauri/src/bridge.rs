@@ -48,6 +48,11 @@ pub enum Request {
     Message {
         id: String,
     },
+    MessageWindow {
+        id: String,
+        direction: String,
+        anchor: u64,
+    },
     Send {
         id: String,
         key: String,
@@ -198,6 +203,19 @@ async fn dispatch(proxy: &CollaborationProxy<'_>, request: Request) -> Result<Va
                     conversation_id: id,
                     cursor,
                     limit: 1,
+                })
+                .await?,
+        ),
+        Request::MessageWindow {
+            id,
+            direction,
+            anchor,
+        } => json(
+            proxy
+                .get_message_window(MessageWindowQuery {
+                    conversation_id: id,
+                    direction,
+                    anchor,
                 })
                 .await?,
         ),

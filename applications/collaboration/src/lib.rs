@@ -21,7 +21,8 @@ use commons_collaboration_api::{
 };
 use commons_collaboration_api::{
     EditMessage, ForumTopic, ForumTopicPage, ForumTopicQuery, MessageEnvelope, MessagePage,
-    MessageQuery, OpenTopic, OpenedTopic, SendBotMessage, SendMessage,
+    MessageQuery, MessageWindow, MessageWindowQuery, OpenTopic, OpenedTopic, SendBotMessage,
+    SendMessage,
 };
 use nix::unistd::{Group, Uid, User, getgrouplist};
 pub use remote::{RemoteClient, RemoteConfig};
@@ -794,6 +795,17 @@ impl Service {
             .await
             .map_err(access::identity)?;
         self.read_message(uid, id).await
+    }
+    async fn get_message_window(
+        &self,
+        query: MessageWindowQuery,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<MessageWindow, AccessError> {
+        let caller = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.message_window(caller, query, 20).await
     }
     async fn list_messages(
         &self,

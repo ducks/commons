@@ -336,6 +336,54 @@ impl Service {
         self.finish(tx, caller_context).await?;
         Ok(result)
     }
+    pub(crate) async fn message_window(
+        &self,
+        caller: crate::Caller,
+        query: MessageWindowQuery,
+        transport_cap: u32,
+    ) -> Result<MessageWindow> {
+        let anchor = i64::try_from(query.anchor).map_err(|_| invalid("invalid position"))?;
+        let (comparison, order) = match query.direction.as_str() {
+            "latest" if anchor == 0 => (">", "DESC"),
+            "before" => ("<", "DESC"),
+            "after" => (">", "ASC"),
+            _ => return Err(invalid("invalid message window direction or anchor")),
+        };
+        let limit = i64::from(self.max_page_size.min(transport_cap).min(20));
+        if limit == 0 {
+            return Err(invalid("message windows unavailable"));
+        }
+        let mut client = self.client.lock().await;
+        let tx = client.transaction().await.map_err(database)?;
+        let actor = self
+            .actor_with(&tx, caller)
+            .await
+            .map_err(access::identity)?;
+        authorize(&tx, &actor.user.principal_id, &query.conversation_id).await?;
+        let mut items: Vec<_> = tx.query(
+            &format!("SELECT {COLUMNS} FROM messages WHERE conversation_id=$1 AND position{comparison}$2 ORDER BY position {order} LIMIT $3"),
+            &[&query.conversation_id, &anchor, &limit],
+        ).await.map_err(database)?.iter().map(envelope).collect();
+        if order == "DESC" {
+            items.reverse();
+        }
+        let (has_older, has_newer) = if let (Some(first), Some(last)) =
+            (items.first(), items.last())
+        {
+            let first = first.base.position as i64;
+            let last = last.base.position as i64;
+            let row = tx.query_one("SELECT EXISTS(SELECT 1 FROM messages WHERE conversation_id=$1 AND position<$2), EXISTS(SELECT 1 FROM messages WHERE conversation_id=$1 AND position>$3)", &[&query.conversation_id, &first, &last]).await.map_err(database)?;
+            (row.get(0), row.get(1))
+        } else {
+            (false, false)
+        };
+        self.finish(tx, caller).await?;
+        Ok(MessageWindow {
+            items,
+            has_older,
+            has_newer,
+        })
+    }
     pub(crate) async fn message_page(
         &self,
         caller_context: crate::Caller,

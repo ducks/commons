@@ -165,6 +165,20 @@ assert op(b, "conversation", id=owned_channel["id"])
 edited = op(a, "edit", id=sent["base"]["id"], revision=sent["base"]["revision"], text="Edited over TLS")
 assert op(a, "hide", id=sent["base"]["id"], revision=edited["base"]["revision"])["base"]["hidden"]
 
+# Positional windows honor the HTTP ceiling and ordinary permissions.
+assert "message_windows" in node["capabilities"]
+for index in range(3):
+    op(a, "send", id=channel["id"], key=str(uuid.uuid4()), text="Window " + str(index), reply="", chat=True, mentions=[])
+window = op(b, "message_window", id=channel["id"], direction="latest", anchor=0)
+assert len(window["items"]) == 2 and window["has_older"] and not window["has_newer"]
+older = op(b, "message_window", id=channel["id"], direction="before", anchor=window["items"][0]["base"]["position"])
+assert older["has_newer"] and len(older["items"]) == 2
+first_window = op(b, "message_window", id=channel["id"], direction="after", anchor=0)
+assert first_window["items"][0]["base"]["hidden"] and not first_window["items"][0]["payload_json"]
+assert op(b, "read_position", id=channel["id"]) == read
+op(b, "message_window", id=private["id"], direction="latest", anchor=0, expected=403)
+op(b, "message_window", id=channel["id"], direction="latest", anchor=1, expected=400)
+
 # A delayed real insert hits the HTTP deadline. Retry uses the original key.
 sql("CREATE FUNCTION gateway_delay() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.payload->>'text'='Delayed HTTP send' THEN PERFORM pg_sleep(11); END IF; RETURN NEW; END $$; CREATE TRIGGER gateway_delay BEFORE INSERT ON messages FOR EACH ROW EXECUTE FUNCTION gateway_delay()")
 delayed = dict(id=channel["id"], key=str(uuid.uuid4()), text="Delayed HTTP send", reply="", chat=True, mentions=[])
@@ -186,6 +200,7 @@ assert op(a, "send", **delayed)["base"]["id"] == accepted["base"]["id"]
 assert sql("SELECT count(*) FROM messages WHERE payload->>'text'='Delayed HTTP send'") == "1"
 cli("set-member", channel["id"], second["principal_id"], "none", user="alice")
 op(b, "message", id=accepted["base"]["id"], expected=403)
+op(b, "message_window", id=channel["id"], direction="latest", anchor=0, expected=403)
 subprocess.check_call(["systemctl", "restart", "commons-collaboration"])
 assert op(a, "settings")["theme"] == "dark"
 assert request("DELETE", "/v1/session", token=a)[0] == 204

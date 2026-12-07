@@ -7,6 +7,11 @@ import './style.css';
 let connections = $state<ConnectionInfo[]>([]), selected = $state('');
 let ready = $state(false), local = $state(false);
 let invitationText = $state(''), pasted = $state(false), uncertain = $state(false);
+let switching = $state(false);
+let connectionSettings = $state(false), label = $state('');
+let themes = $state<Record<string, string>>({}), identities = $state<Record<string, string>>({});
+const workspaces: Record<string, { activate: () => Promise<void> } | undefined> = {};
+let selectionEpoch = 0;
 let profileId = $state(''), profileName = $state('');
 let open = $state(false), busy = $state(false), error = $state(''), warning = $state('');
 let address = $state(''), invite = $state(''), device = $state('Desktop'), remember = $state(true);
@@ -59,7 +64,7 @@ async function join() {
       invite: invite.trim(), device_label: device.trim(), remember,
     });
     invite = ''; warning = result.warning; connections = [...connections.filter(c => c.id !== result.connection.id), result.connection];
-    select(result.connection.id); open = false; discovery = undefined; profileId = result.connection.id; profileName = '';
+    selected = result.connection.id; manage('selection', { id:selected }).catch(report); open = false; connectionSettings = false; discovery = undefined; profileId = result.connection.id; profileName = '';
   } catch (cause) { report(cause); uncertain = ['EnrollmentUncertain', 'InvalidResponse'].includes((cause as Failure).code); }
   finally { busy = false; }
 }
@@ -72,33 +77,52 @@ async function remove(id: string) {
   busy = true; error = ''; warning = '';
   // Destroy this workspace immediately, including any private drafts and pending results.
   connections = connections.map(c => c.id === id ? { ...c, removing: true } : c);
-  if (selected === id) select(connections.find(c => c.id !== id && !c.removing)?.id || (local ? 'local' : ''));
-  clients.delete(id); delete statuses[id];
+  if (selected === id) { selected = ''; connectionSettings = false; }
+  clients.delete(id); delete statuses[id]; delete identities[id]; delete themes[id];
   try { const result = await manage<{ warning: string }>('remove', { id }); warning = result.warning; }
   catch (cause) { report(cause); }
-  finally { try { await load(); } catch (cause) { report(cause); } busy = false; }
+  finally { try { await load(); } catch (cause) { report(cause); } busy = false; const pending = connections.find(c => c.id === id && c.removing); if (pending) { selected = id; connectionSettings = true; } else if (!selected) await select(connections.find(c => !c.removing)?.id || (local ? 'local' : '')); }
 }
 function status(id: string, online: boolean, notice: string) {
   statuses[id] = { online, activity: selected !== id && !!notice };
 }
-function select(id: string) { selected = id; open = false; profileId = ''; if (statuses[id]) statuses[id].activity = false; manage('selection', { id }).catch(report); }
+async function select(id: string) {
+  const epoch = ++selectionEpoch; busy = true; switching = true; error = '';
+  try {
+    await workspaces[id]?.activate();
+    if (epoch !== selectionEpoch) return;
+    selected = id; open = false; profileId = ''; connectionSettings = !!connections.find(c => c.id === id)?.removing;
+    label = connections.find(c => c.id === id)?.label || '';
+    if (statuses[id]) statuses[id].activity = false;
+    await manage('selection', { id });
+  } catch (cause) { report(cause); }
+  finally { if (epoch === selectionEpoch) { busy = false; switching = false; } }
+}
+async function rename(id: string) {
+  busy = true; error = '';
+  try { await manage('label', { id, label }); await load(); } catch (cause) { report(cause); }
+  finally { busy = false; }
+}
+function showConnectionSettings() { connectionSettings = true; open = false; profileId = ''; label = connections.find(c => c.id === selected)?.label || ''; }
 onMount(() => { startup(); });
 </script>
-<div class="community-shell" data-ready={ready}>
+<div class="community-shell" data-ready={ready} data-theme={themes[selected] || 'system'}>
   <nav class="communities" aria-label="Communities">
-    {#if local}<button aria-current={selected === 'local' ? 'page' : undefined} onclick={() => select('local')}>This computer</button>{/if}
+    {#if local}<button disabled={busy} aria-current={selected === 'local' ? 'page' : undefined} onclick={() => select('local')}>This computer</button>{/if}
     {#each connections as connection (connection.id)}
-      <button disabled={connection.removing} aria-current={selected === connection.id ? 'page' : undefined} onclick={() => select(connection.id)}>
-        {connection.origin.replace('https://', '')}
+      <button disabled={busy} title={connection.origin} aria-current={selected === connection.id ? 'page' : undefined} onclick={() => select(connection.id)}>
+        {connection.label || connection.origin.replace('https://', '')}
         <small>{connection.removing ? 'Removal pending' : statuses[connection.id]?.online ? 'Connected' : 'Disconnected'}{statuses[connection.id]?.activity ? ' · New activity' : ''}</small>
       </button>
     {/each}
-    <button disabled={!ready || busy} onclick={() => { open = !open; invite = ''; invitationText = ''; discovery = undefined; error = ''; profileId = ''; }}>Add community</button>
+    <button disabled={!ready || busy} onclick={() => { if (open) { select(selected); return; } open = true; connectionSettings = false; invite = ''; invitationText = ''; discovery = undefined; error = ''; profileId = ''; }}>Add community</button>
+    {#if connections.some(c => c.id === selected)}<button disabled={busy} onclick={showConnectionSettings}>Community settings</button>{/if}
   </nav>
+  {#if switching}<div class="banner" role="status">Opening community…</div>{/if}
   {#if error}<div class="banner error" role="alert">{error}</div>{/if}
   {#if warning}<div class="banner" role="status">{warning}</div>{/if}
   {#if !ready}<section class="connection-panel" role="status"><h1>Opening Commons</h1><p>Checking your communities and this computer…</p></section>
-  {:else if !selected && !open}
+  {:else if !selected && !open && !connectionSettings && !switching}
     <section class="connection-panel"><p class="eyebrow">COMMONS</p><h1>Welcome to Commons</h1>
       <p>Chat and discussions with your communities. Have an invitation? Join to get started.</p>
       <button class="primary" onclick={() => { open = true; }}>Join a community</button>
@@ -133,13 +157,24 @@ onMount(() => { startup(); });
       {/if}
     </section>
   {/if}
-  {#each connections.filter(c => c.id === selected || c.removing) as connection (connection.id)}
-    <div class="connection-tools">
-      <span>{connection.storage_pending ? 'Saving session incomplete' : connection.remembered ? 'Saved in Linux keyring' : 'Session-only'} · {connection.principal_id.slice(0, 8)}</span>
-      <button disabled={busy || connection.removing} onclick={() => save(connection.id)}>Save session</button>
-      <button disabled={busy} onclick={() => remove(connection.id)}>{connection.removing ? 'Retry removal' : 'Remove community'}</button>
-    </div>
-  {/each}
+  {#if connectionSettings}
+    {#each connections.filter(c => c.id === selected) as connection (connection.id)}
+      <section class="connection-panel" aria-label="Community settings">
+        <h1>Community settings</h1><p>{connection.origin}</p>
+        {#if identities[connection.id]}<p>Signed in as <strong>{identities[connection.id]}</strong></p>{/if}
+        <p>{connection.storage_pending ? 'Saving session incomplete' : connection.remembered ? 'Saved in Linux keyring' : 'Session-only'}</p>
+        <form onsubmit={event => { event.preventDefault(); rename(connection.id); }}>
+          <label>Local community label<input bind:value={label} maxlength="80" disabled={busy || connection.removing} placeholder="Use the hostname" /></label>
+          <p>This name is only for this device. It does not change the community’s identity.</p>
+          <button disabled={busy || connection.removing}>Save label</button>
+        </form>
+        <details><summary>Connection identity</summary><dl><dt>Node</dt><dd>{connection.node_id}</dd><dt>Community</dt><dd>{connection.community_id}</dd><dt>Account</dt><dd>{connection.principal_id}</dd></dl></details>
+        <div class="toolbar"><button disabled={busy || connection.removing} onclick={() => save(connection.id)}>Save session</button>
+        <button disabled={busy} onclick={() => remove(connection.id)}>{connection.removing ? 'Retry removal' : 'Remove community'}</button>
+        <button disabled={busy || connection.removing} onclick={() => select(selected)}>Back to community</button></div>
+      </section>
+    {/each}
+  {/if}
   {#if profileId}
     <section class="connection-panel" aria-label="Welcome profile"><h1>You’re in</h1><p>Choose the name people will see in this community. You can change it in Settings later.</p>
       <form onsubmit={event => { event.preventDefault(); saveName(); }}>
@@ -149,8 +184,8 @@ onMount(() => { startup(); });
       <button disabled={busy} onclick={() => { profileId = ''; error = ''; }}>Skip for now</button>
     </section>
   {/if}
-  {#if ready && local}<div hidden={selected !== 'local' || open || !!profileId}><Workspace client={client('local')} active={selected === 'local' && !open} onstatus={(online, notice) => status('local', online, notice)} /></div>{/if}
+  {#if ready && local}<div hidden={selected !== 'local' || open || !!profileId || connectionSettings || switching}><Workspace bind:this={workspaces['local']} ontheme={theme => themes['local'] = theme} onidentity={name => identities['local'] = name} client={client('local')} active={selected === 'local' && !open && !connectionSettings && !profileId && !switching} onstatus={(online, notice) => status('local', online, notice)} /></div>{/if}
   {#each connections.filter(c => !c.removing) as connection (connection.id)}
-    <div hidden={selected !== connection.id || open || !!profileId}><Workspace scope={connection.id} client={client(connection.id)} remote active={selected === connection.id && !open && !profileId} onstatus={(online, notice) => status(connection.id, online, notice)} /></div>
+    <div hidden={selected !== connection.id || open || !!profileId || connectionSettings || switching}><Workspace bind:this={workspaces[connection.id]} ontheme={theme => themes[connection.id] = theme} onidentity={name => identities[connection.id] = name} scope={connection.id} client={client(connection.id)} remote active={selected === connection.id && !open && !profileId && !connectionSettings && !switching} onstatus={(online, notice) => status(connection.id, online, notice)} /></div>
   {/each}
 </div>
