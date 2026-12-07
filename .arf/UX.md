@@ -1,7 +1,7 @@
 # Commons UX milestone: easy to join, easy to use, clear to recover
 
-Status: slice 019 implemented and qualified, 2026-12-07. Slices 020-023 remain
-planned. The acceptance evidence for 019 is in specs/019-first-run.arf; automated
+Status: slices 019-020 implemented and qualified, 2026-12-07. Slices 021-023 remain
+planned. Acceptance evidence is in their numbered specs/ files; automated
 checks do not replace the participant study planned in 023.
 
 Ease of use is the priority for the next milestone. An invited participant should
