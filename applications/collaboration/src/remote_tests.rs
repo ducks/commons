@@ -75,6 +75,219 @@ async fn denied_call<T>(result: Result<T, AccessError>) {
 
 #[tokio::test]
 #[ignore = "requires the real PostgreSQL and Linux users in nix/remote-identity-test.nix"]
+async fn account_inventory_postgres() {
+    let database = std::env::var("COMMONS_TEST_DATABASE").expect("test database required");
+    let mut limits = config();
+    limits.max_page_size = 2;
+    let (service, task) = Service::connect(&database, limits).await.unwrap();
+    let local = service.bind_account("alice", "human").await.unwrap();
+    assert!(
+        service
+            .remote_members("", 2)
+            .await
+            .unwrap()
+            .items
+            .is_empty()
+    );
+    let invite = service.create_invite(invitation(&[])).await.unwrap();
+    let member = service.enroll(enrollment(&invite)).await.unwrap();
+    let second_invite = service.create_invite(invitation(&[])).await.unwrap();
+    let second = service.enroll(enrollment(&second_invite)).await.unwrap();
+    let paired_invite = service
+        .create_invite(pairing(&member.principal_id))
+        .await
+        .unwrap();
+    let mut request = enrollment(&paired_invite);
+    request.device_label = "Replacement laptop".into();
+    let device = service.enroll(request).await.unwrap();
+
+    let first = service.remote_members("", 1).await.unwrap();
+    assert_eq!(first.items.len(), 1);
+    assert_eq!(first.next_after, first.items[0].principal_id);
+    let last = service
+        .remote_members(&first.next_after.to_uppercase(), 1)
+        .await
+        .unwrap();
+    assert_eq!(last.items.len(), 1);
+    assert!(last.next_after.is_empty());
+    let mut expected = vec![member.principal_id.clone(), second.principal_id.clone()];
+    expected.sort();
+    assert_eq!(
+        vec![
+            first.items[0].principal_id.clone(),
+            last.items[0].principal_id.clone()
+        ],
+        expected
+    );
+    assert!(
+        service
+            .remote_members(&last.items[0].principal_id, 1)
+            .await
+            .unwrap()
+            .items
+            .is_empty()
+    );
+    for page in [&first, &last] {
+        assert!(page.items[0].enabled);
+        assert_eq!(page.items[0].display_name, "Member");
+        assert_ne!(page.items[0].principal_id, local.principal_id);
+    }
+    let caller = service.remote(&member.secret).unwrap().caller;
+    let current = service.own_settings(caller, None).await.unwrap();
+    service
+        .own_settings(
+            caller,
+            Some(settings::Update::Profile(
+                commons_collaboration_api::ProfileUpdate {
+                    expected_revision: current.revision,
+                    display_name: "Inventory member".into(),
+                    avatar: "diamond".into(),
+                },
+            )),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        service
+            .remote_members("", 2)
+            .await
+            .unwrap()
+            .items
+            .iter()
+            .find(|m| m.principal_id == member.principal_id)
+            .unwrap()
+            .display_name,
+        "Inventory member"
+    );
+    for (after, limit) in [("", 0), ("", 3), ("not-a-uuid", 1)] {
+        assert!(matches!(
+            service.remote_members(after, limit).await,
+            Err(AccessError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            service
+                .device_sessions(&member.principal_id, after, limit)
+                .await,
+            Err(AccessError::InvalidInput(_))
+        ));
+    }
+    for id in [
+        &local.principal_id,
+        "not-a-uuid",
+        "00000000-0000-0000-0000-000000000000",
+    ] {
+        assert!(matches!(
+            service.device_sessions(id, "", 1).await,
+            Err(AccessError::InvalidInput(_))
+        ));
+    }
+
+    let page = service
+        .device_sessions(&member.principal_id, "", 1)
+        .await
+        .unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.next_after, page.items[0].session_id);
+    let end = service
+        .device_sessions(
+            &member.principal_id.to_uppercase(),
+            &page.next_after.to_uppercase(),
+            1,
+        )
+        .await
+        .unwrap();
+    assert_eq!(end.items.len(), 1);
+    assert!(end.next_after.is_empty());
+    let mut expected = vec![member.session_id.clone(), device.session_id.clone()];
+    expected.sort();
+    assert_eq!(
+        vec![
+            page.items[0].session_id.clone(),
+            end.items[0].session_id.clone()
+        ],
+        expected
+    );
+    for item in page.items.iter().chain(&end.items) {
+        assert!(item.active && !item.expired && !item.revoked);
+    }
+    let encoded = serde_json::to_string(
+        &service
+            .device_sessions(&member.principal_id, "", 2)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    for forbidden in [&member.secret, &device.secret, "secret_hash", "secret"] {
+        assert!(!encoded.contains(forbidden));
+    }
+    assert!(encoded.contains("Replacement laptop"));
+
+    service.revoke_device(&device.session_id).await.unwrap();
+    sql(&service, &format!("UPDATE remote_sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE id='{}'", member.session_id)).await;
+    let sessions = service
+        .device_sessions(&member.principal_id, "", 2)
+        .await
+        .unwrap();
+    let expired = sessions
+        .items
+        .iter()
+        .find(|s| s.session_id == member.session_id)
+        .unwrap();
+    assert!(expired.expired && !expired.active && !expired.revoked);
+    let revoked = sessions
+        .items
+        .iter()
+        .find(|s| s.session_id == device.session_id)
+        .unwrap();
+    assert!(revoked.revoked && !revoked.active && !revoked.expired);
+
+    // Use an inventoried principal ID to recover the same account, not create another.
+    let listed = service.remote_members("", 2).await.unwrap();
+    let recovered_id = &listed
+        .items
+        .iter()
+        .find(|m| m.principal_id == member.principal_id)
+        .unwrap()
+        .principal_id;
+    let recovery_invite = service.create_invite(pairing(recovered_id)).await.unwrap();
+    let recovered = service.enroll(enrollment(&recovery_invite)).await.unwrap();
+    assert_eq!(recovered.principal_id, member.principal_id);
+    let sessions = service.device_sessions(recovered_id, "", 2).await.unwrap();
+    assert!(
+        sessions
+            .items
+            .iter()
+            .any(|s| s.session_id == recovered.session_id && s.active)
+    );
+    service
+        .disable_principal(&second.principal_id)
+        .await
+        .unwrap();
+    assert!(
+        !service
+            .remote_members("", 2)
+            .await
+            .unwrap()
+            .items
+            .iter()
+            .find(|m| m.principal_id == second.principal_id)
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        service
+            .device_sessions(&second.principal_id, "", 2)
+            .await
+            .unwrap()
+            .items
+            .iter()
+            .all(|s| !s.active && s.revoked)
+    );
+    task.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the real PostgreSQL and Linux users in nix/remote-identity-test.nix"]
 async fn remote_identity_postgres() {
     let database = std::env::var("COMMONS_TEST_DATABASE").expect("test database required");
     let (service, task) = Service::connect(&database, config()).await.unwrap();

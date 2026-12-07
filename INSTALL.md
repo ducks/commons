@@ -182,7 +182,10 @@ the desktop application.
   participants never receive PostgreSQL credentials or server Unix accounts.
 - Device sessions expire absolutely (default 30 days). Use a pairing invitation
   for the existing principal rather than a new-member invitation when replacing
-  an expired or lost device session.
+  an expired or lost device session. As root, `commonsctl remote-members` finds
+  principal IDs and `commonsctl device-sessions PRINCIPAL_UUID` lists retained
+  session IDs and status. These lists are paginated; follow `next_after` with
+  `--after`. See [remote administration](applications/collaboration/REMOTE.md).
 
 ## Qualification boundary
 

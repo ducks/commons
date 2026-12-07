@@ -212,6 +212,21 @@ enum Command {
     Whoami,
     Ready,
     NodeIdentity,
+    /// List remote members, including disabled accounts (root only).
+    RemoteMembers {
+        #[arg(long, default_value = "")]
+        after: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
+    /// List retained device sessions for a remote member (root only).
+    DeviceSessions {
+        principal_id: String,
+        #[arg(long, default_value = "")]
+        after: String,
+        #[arg(long, default_value_t = 50)]
+        limit: u32,
+    },
     IssueInvite {
         #[arg(long, default_value = "")]
         target_principal: String,
@@ -683,6 +698,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
         Command::Whoami => Some(proxy.get_current_user().await?),
+        Command::RemoteMembers { after, limit } => {
+            println!(
+                "{}",
+                serde_json::to_string(&proxy.list_remote_members(&after, limit).await?)?
+            );
+            None
+        }
+        Command::DeviceSessions {
+            principal_id,
+            after,
+            limit,
+        } => {
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &proxy
+                        .list_device_sessions(&principal_id, &after, limit)
+                        .await?
+                )?
+            );
+            None
+        }
         Command::IssueInvite {
             target_principal,
             scope,

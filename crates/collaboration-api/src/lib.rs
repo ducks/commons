@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
 mod remote;
 pub use remote::*;
+mod inventory;
+pub use inventory::*;
 mod settings;
 pub use settings::*;
 mod forum;
@@ -96,6 +98,14 @@ pub struct CurrentUser {
     default_path = "/org/commons/Collaboration"
 )]
 pub trait Collaboration {
+    fn list_remote_members(&self, after: &str, limit: u32)
+    -> Result<RemoteMemberPage, AccessError>;
+    fn list_device_sessions(
+        &self,
+        principal_id: &str,
+        after: &str,
+        limit: u32,
+    ) -> Result<SessionPage, AccessError>;
     fn issue_invite(&self, request: InviteRequest) -> Result<Invitation, AccessError>;
     fn get_invite_status(&self, id: &str) -> Result<InviteStatus, AccessError>;
     fn revoke_invite(&self, id: &str) -> Result<(), AccessError>;

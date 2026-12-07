@@ -5,6 +5,7 @@ mod cursor;
 mod delivery;
 mod forum;
 pub mod gateway;
+mod inventory;
 mod messages;
 mod remote;
 #[cfg(test)]
@@ -972,6 +973,33 @@ impl Service {
         #[zbus(header)] header: Header<'_>,
     ) -> fdo::Result<CurrentUser> {
         self.current(Self::caller(connection, &header).await?).await
+    }
+
+    async fn list_remote_members(
+        &self,
+        after: &str,
+        limit: u32,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<commons_collaboration_api::RemoteMemberPage, AccessError> {
+        Self::administrator(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.remote_members(after, limit).await
+    }
+
+    async fn list_device_sessions(
+        &self,
+        principal_id: &str,
+        after: &str,
+        limit: u32,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<commons_collaboration_api::SessionPage, AccessError> {
+        Self::administrator(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.device_sessions(principal_id, after, limit).await
     }
 
     async fn issue_invite(

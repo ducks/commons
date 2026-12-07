@@ -13,6 +13,9 @@ Slice 017 adds an installation workflow for existing NixOS hosts, with opt-in
 ACME-managed TLS and separate server/desktop examples. Qualification uses a local
 ACME authority; public DNS, routing and public certificate issuance require an
 operator deployment. This does not create a distribution installer or hosted service.
+Slice 018 adds root-only remote member/device inventory for account recovery.
+It is bounded administrative D-Bus/CLI access, not a public member directory or
+an audit log. No credential material is returned.
 
 ## 1. Product and first milestone
 
