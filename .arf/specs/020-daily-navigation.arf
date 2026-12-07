@@ -1,13 +1,21 @@
 what = "Make community switching and catching up predictable"
 why = "Connection maintenance dominates the shell and chronological paging makes everyday navigation cumbersome."
-how = "Implement the compact shell and bounded recent/unread navigation described in UX.md; define any necessary authorized API change before coding."
+how = "Implement the compact shell and bounded recent/unread navigation described in UX.md; use the authorized bounded query contract in MESSAGE-WINDOWS.md."
 backup = "Retain the preceding qualified slice; do not weaken authorization, identity pinning, idempotency or credential storage to simplify the UI."
 
 [context]
 id = "020-daily-navigation"
-status = "planned"
+status = "complete"
 depends_on = ["019-first-run"]
 branch = "feat/daily-navigation"
 spec = ".arf/UX.md"
-acceptance = ["Community/account remain identifiable while connection maintenance moves into settings","Switching restores in-memory location and history state only after authorization; multi-page lists have clear return paths","Recent or unread entry and Latest use a documented bounded request budget independent of total channel length","Explicit marking affects displayed positions only; loading/empty/no-access/failure states are distinct","Theme and keyboard focus behavior cover the entire shell in wide and narrow native windows"]
+acceptance = ["Community/account remain identifiable while connection maintenance moves into settings","Switching restores in-memory location and history state only after authorization; multi-page lists have clear return paths","Recent or unread entry and Latest use a documented bounded request budget independent of total channel length","Explicit marking never advances beyond the displayed boundary; loading/empty/no-access/failure states are distinct","Theme and keyboard focus behavior cover the entire shell in wide and narrow native windows"]
 validation = ["Large-history real-service request-budget test","Two-community native navigation, unread/access-loss regression and screenshots"]
+
+implementation_commit = "25140d5"
+evidence = "Workspace tests, Documents D-Bus integration, formatting, Clippy, 14 renderer tests and 3 desktop host tests passed. Real HTTPS gateway qualification passed in 42.48 seconds, including discovery/OpenAPI, membership enforcement, invalid windows, sanitized payloads and configured two-message transport cap. Native local qualification passed in 68.27 seconds: 100,008 real PostgreSQL messages, indexed backward tail lookup, one window query within the 23-call chat-open budget, older/newer boundaries, explicit read position, tab restoration, multi-page channel return and configured one-message service cap. Real three-machine HTTPS/Secret Service qualification passed in 43.98 seconds: labels persist across restart, topic location returns across community switching, isolated drafts, identity rejection, credential lifecycle and removal recovery. Inspected native large-history, narrow forum, two-community and community-settings screenshots."
+validation_logs = ["/tmp/commons-020-qualification.log", "/tmp/commons-020-final-desktop.log", "/tmp/commons-020-native.log", "/tmp/commons-020-native-final.log", "/tmp/commons-020-remote-final.log"]
+vm_outputs = ["/nix/store/xxdd3s74848kh5ipazfkq2vic45ypnvh-vm-test-run-commons-https-gateway", "/nix/store/hcfhr8v8d7zm25wrx0h2pix2hx9f5vc1-vm-test-run-commons-desktop", "/nix/store/prpd7x8hr3rdwnz0ban45sch2mmvm5hc-vm-test-run-commons-desktop-connections"]
+screenshots = ["result-desktop-test/screenshots/commons-screenshots/navigation-latest-large-history.png", "result-desktop-test/screenshots/commons-screenshots/forum-narrow.png", "result-desktop-connections-test/screenshots/commons-screenshots/community-settings.png", "result-desktop-connections-test/screenshots/commons-screenshots/two-community-chat.png"]
+qualification_notes = ["Initial renderer and remote assertions needed to wait for asynchronous authorized navigation", "Native call instrumentation now observes real fetch-based IPC because Tauri invoke is read-only; responses are unchanged", "One local run disconnected during preferences save before reaching the new fixture; a fresh run passed with unchanged application code. Cause was not established. Failure logs are now captured; no product deadline was relaxed."]
+limitations = ["Automated native qualification is not a first-time participant study; that remains 023", "Recent chat entry is selected instead of first unread; marking a boundary also marks earlier history, as stated in the UI", "Draft preservation across conversation/tab navigation remains 021; recovery UI remains 022", "Request budgets exclude independent background synchronization and sidebar refresh; remote discovery adds one HTTPS request per operation", "Location and bounded list-history state are process-local; new desktops require message_windows capability on remote nodes"]

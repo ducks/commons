@@ -53,21 +53,32 @@ an isolated, seeded environment without modifying host users or services.
   reopening. Editing/hiding uses the same message revisions as chat.
 - Mention choices come from authors on the displayed message page. Sending still
   validates current channel membership. This is not a complete member directory.
-- Read progress advances only with **Mark displayed read**, through the last
-  displayed message. Opening a view does not silently mark unseen history read.
+- Read progress advances only with **Mark shown messages read**, through the last
+  displayed message. This explicitly also marks earlier history read, as the UI
+  explains. Opening, paging or switching does not advance the marker.
 - Settings use optimistic revisions. A stale form reports conflict and offers
   explicit reload. Saved theme applies to the actual window immediately.
 - Notification preferences drive attention badges and generic in-app notices.
   Initial history does not trigger notices. Deduplication is bounded to 1,000 IDs
   per client session; there is no durable notification inbox or system notification.
-- Lists and message history use bounded display pages of up to 20 entries.
-  The bridge requests one item per service page so administrator limits as low as
-  one work. **Next** navigates lists, **Refresh lists** returns to their first page;
-  message pages also have **Previous**. This is chronological history, not a
-  virtualized infinite scroll or an activity-ranked inbox.
-- Human sends and topic creation retain their request key after an uncertain
-  failure; **Retry pending action** reuses the accepted request rather than
-  creating a duplicate. These retries live only in process memory.
+- Sidebar and topic lists use bounded display pages of up to 20 entries, with
+  Next, Previous and First paths. Back to topics restores the current list page.
+  List back stacks retain at most 100 cursors; First is always available after that.
+- Chat opens a recent window; forum topics open at their beginning. Older/Newer
+  and Latest use one authorized positional-window query, returning at most 20
+  messages or the smaller server limit. Opening chat costs at most 23 service
+  calls including profiles/preferences, forum 24, independent of history length.
+  No client scan or fill loop is used. See [the window contract](../../.arf/MESSAGE-WINDOWS.md).
+- Tab restoration retains IDs and window boundaries in memory and reauthorizes
+  before loading bodies. Switching communities hides the previous workspace while
+  it refreshes the destination's authorization. Access loss clears saved locations.
+  Within-community draft preservation remains slice 021.
+- Connection maintenance and per-device community labels live in **Community
+  settings**. Labels have an 80-byte UTF-8 limit, are rendered as text and do not
+  change pinned identity. Remembered labels live in private connection metadata;
+  temporary connections keep labels only for this process. Hostnames and account
+  IDs remain available in connection details. The selected account's theme applies
+  to both the workspace and community shell.
 
 ## Access, recovery and host boundary
 

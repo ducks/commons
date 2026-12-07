@@ -269,7 +269,14 @@ async fn discover(State(state): State<Arc<Gateway>>) -> Response {
     else {
         return unavailable();
     };
-    let mut capabilities = vec!["chat", "forum", "profiles", "settings", "durable_changes"];
+    let mut capabilities = vec![
+        "chat",
+        "forum",
+        "profiles",
+        "settings",
+        "durable_changes",
+        "message_windows",
+    ];
     if !state.service.chat_config.disable_activity {
         capabilities.push("presence");
     }
@@ -573,6 +580,23 @@ impl Gateway {
                 R::Conversation(service.read_conversation(caller, &id).await?)
             }
             O::Topic { id } => R::Topic(service.forum_topic(caller, &id).await?),
+            O::MessageWindow {
+                id,
+                direction,
+                anchor,
+            } => R::MessageWindow(
+                service
+                    .message_window(
+                        caller,
+                        MessageWindowQuery {
+                            conversation_id: id,
+                            direction,
+                            anchor,
+                        },
+                        limits.max_message_page_size,
+                    )
+                    .await?,
+            ),
             O::Messages { id, cursor, limit } => R::Messages(
                 service
                     .message_page(

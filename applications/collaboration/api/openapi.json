@@ -507,6 +507,28 @@
         ],
         "type": "object"
       },
+      "MessageWindow": {
+        "properties": {
+          "has_newer": {
+            "type": "boolean"
+          },
+          "has_older": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageEnvelope"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_older",
+          "has_newer"
+        ],
+        "type": "object"
+      },
       "NodeDiscovery": {
         "properties": {
           "capabilities": {
@@ -873,6 +895,33 @@
               "id",
               "cursor",
               "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "anchor": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "direction": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "const": "message_window",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "direction",
+              "anchor"
             ],
             "type": "object"
           },
@@ -1536,6 +1585,22 @@
               },
               "result": {
                 "$ref": "#/components/schemas/MessagePage"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "message_window",
+                "type": "string"
+              },
+              "result": {
+                "$ref": "#/components/schemas/MessageWindow"
               }
             },
             "required": [

@@ -54,6 +54,8 @@ const MAX_CONNECTIONS: usize = 16;
 pub struct ConnectionInfo {
     pub id: String,
     pub origin: String,
+    #[serde(default)]
+    pub label: String,
     pub node_id: String,
     pub community_id: String,
     pub principal_id: String,
@@ -71,6 +73,10 @@ pub struct JoinResult {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     List {},
+    Label {
+        id: String,
+        label: String,
+    },
     Selection {
         id: Option<String>,
     },
@@ -185,7 +191,9 @@ impl Connections {
         }
         let mut entries = BTreeMap::new();
         for info in infos {
-            if origin(&info.origin)? != info.origin
+            if info.label.len() > 80
+                || info.label.chars().any(char::is_control)
+                || origin(&info.origin)? != info.origin
                 || info.id
                     != format!(
                         "{}:{}:{}",
@@ -309,12 +317,12 @@ impl Connections {
         }
         Ok(node)
     }
-    async fn verify(&self, info: &ConnectionInfo) -> Result<(), Failure> {
+    async fn verify(&self, info: &ConnectionInfo) -> Result<NodeDiscovery, Failure> {
         let node = self.discovery(&info.origin).await?;
         if node.node_id != info.node_id || node.community_id != info.community_id {
             return Err(identity());
         }
-        Ok(())
+        Ok(node)
     }
     async fn remote(&self, id: &str) -> Result<Arc<Remote>, Failure> {
         self.entries
@@ -336,7 +344,15 @@ impl Connections {
         if remote.removed.load(Ordering::SeqCst) {
             return Err(fail("Unauthenticated", "Connection removal is pending."));
         }
-        self.verify(&remote.info).await?;
+        let node = self.verify(&remote.info).await?;
+        if matches!(&request, Request::MessageWindow { .. })
+            && !node.capabilities.iter().any(|c| c == "message_windows")
+        {
+            return Err(fail(
+                "ProtocolMismatch",
+                "This community needs an update to support message navigation.",
+            ));
+        }
         let token = self.token(&remote).await?;
         let mut body = serde_json::to_value(request).map_err(|_| metadata())?;
         let op = body["op"].as_str().unwrap_or_default().to_owned();
@@ -426,6 +442,32 @@ impl Connections {
                     .collect::<Vec<_>>(),
             )
             .map_err(|_| metadata()),
+            Command::Label { id, label } => {
+                let label = label.trim().to_owned();
+                if label.len() > 80 || label.chars().any(char::is_control) {
+                    return Err(fail(
+                        "InvalidInput",
+                        "Use a local label of at most 80 UTF-8 bytes without control characters.",
+                    ));
+                }
+                let remote = self.remote(&id).await?;
+                if remote.info.removing {
+                    return Err(fail("Conflict", "Finish removing this connection first."));
+                }
+                let mut info = remote.info.clone();
+                info.label = label;
+                let replacement = Arc::new(Remote {
+                    info,
+                    secret: Mutex::new(remote.secret.lock().await.clone()),
+                    removed: remote.removed.clone(),
+                });
+                self.entries.lock().await.insert(id.clone(), replacement);
+                if let Err(error) = self.persist().await {
+                    self.entries.lock().await.insert(id, remote);
+                    return Err(error);
+                }
+                Ok(Value::Null)
+            }
             Command::Selection { id } => {
                 let path = self.path.with_file_name("selection.json");
                 if let Some(id) = id {
@@ -517,6 +559,7 @@ impl Connections {
                 let info = ConnectionInfo {
                     id: id.clone(),
                     origin: address,
+                    label: String::new(),
                     node_id,
                     community_id,
                     principal_id: session.principal_id,
@@ -647,6 +690,11 @@ mod tests {
             let info = ConnectionInfo {
                 id: format!("node:community:{principal}"),
                 origin: "https://example.org".into(),
+                label: if pending {
+                    "Saved label".into()
+                } else {
+                    String::new()
+                },
                 node_id: "node".into(),
                 community_id: "community".into(),
                 principal_id: principal.into(),
@@ -663,6 +711,40 @@ mod tests {
                 }),
             );
         }
+        store
+            .command(Command::Label {
+                id: "node:community:temporary".into(),
+                label: "Temporary label".into(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            store
+                .remote("node:community:temporary")
+                .await
+                .unwrap()
+                .info
+                .label,
+            "Temporary label"
+        );
+        assert!(
+            store
+                .command(Command::Label {
+                    id: "node:community:temporary".into(),
+                    label: "é".repeat(41)
+                })
+                .await
+                .is_err()
+        );
+        assert!(
+            store
+                .command(Command::Label {
+                    id: "node:community:temporary".into(),
+                    label: "bad\nlabel".into()
+                })
+                .await
+                .is_err()
+        );
         store.persist().await.unwrap();
         let contents = std::fs::read_to_string(&path).unwrap();
         assert!(!contents.contains("never-write-this-secret"));
@@ -708,6 +790,7 @@ mod tests {
                 .contains("secret")
         );
         let remote = reopened.remote("node:community:saved").await.unwrap();
+        assert_eq!(remote.info.label, "Saved label");
         assert!(remote.info.storage_pending && remote.info.removing);
         assert!(remote.removed.load(Ordering::SeqCst));
         assert!(remote.secret.lock().await.is_none());

@@ -1,7 +1,7 @@
 # Commons UX milestone: easy to join, easy to use, clear to recover
 
-Status: slice 019 implemented and qualified, 2026-12-07. Slices 020-023 remain
-planned. The acceptance evidence for 019 is in specs/019-first-run.arf; automated
+Status: slices 019-020 implemented and qualified, 2026-12-07. Slices 021-023 remain
+planned. Acceptance evidence is in their numbered specs/ files; automated
 checks do not replace the participant study planned in 023.
 
 Ease of use is the priority for the next milestone. An invited participant should
@@ -97,6 +97,11 @@ revision-aware edits, explicit credential storage and failure clearing.
   in the desktop or fetch every page before showing it. Specify a per-open request
   budget and validate it against a large synthetic history before implementation
   is accepted.
+- Slice 020 chooses the latest window for chat and the beginning for topics.
+  [MESSAGE-WINDOWS.md](MESSAGE-WINDOWS.md) defines the capped query, request
+  budgets and authorization rules. The explicit read action retains monotonic
+  position semantics: marking the shown boundary also marks earlier history,
+  which the interface states beside the action.
 - Keep explicit mark-as-read for this milestone, with a clearer label such as
   **Mark shown messages read**. Opening a community, loading background pages, or
   switching tabs must not silently mark unseen messages read. Automatic read

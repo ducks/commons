@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onMount, tick } from 'svelte';
 import { request as localRequest, page as localPage } from './api';
-let { scope = 'local', client = { request: localRequest, page: localPage }, active = true, remote = false, onstatus = (_connected: boolean, _notice: string) => {} }: { scope?: string; client?: { request: typeof localRequest; page: typeof localPage }; active?: boolean; remote?: boolean; onstatus?: (connected: boolean, notice: string) => void } = $props();
+let { scope = 'local', client = { request: localRequest, page: localPage }, active = true, remote = false, onstatus = (_connected: boolean, _notice: string) => {}, ontheme = (_theme: string) => {}, onidentity = (_name: string) => {} }: { scope?: string; client?: { request: typeof localRequest; page: typeof localPage }; active?: boolean; remote?: boolean; onstatus?: (connected: boolean, notice: string) => void; ontheme?: (theme: string) => void; onidentity?: (name: string) => void } = $props();
 const composerId = $derived('composer-' + scope);
 const headingId = $derived('heading-' + scope);
 async function request<T>(op: string, fields: Record<string, unknown> = {}): Promise<T> {
@@ -30,21 +30,25 @@ let space = $state<Space>(), selected = $state<Conversation>(), topic = $state<T
 let messages = $state<Envelope[]>([]), profiles = $state<Record<string, Profile>>({});
 let attention = $state<Record<string, Attention>>({}), activity = $state<Activity[]>([]), mute = $state<Mute>();
 let activityUnavailable = $state(false);
-let messageCursor = $state(''), nextMessage = $state(''), previousMessages = $state<string[]>([]);
+type WindowPosition = { direction: 'latest' | 'before' | 'after'; anchor: number };
+let position = $state<WindowPosition>({ direction:'latest', anchor:0 });
+let hasOlder = $state(false), hasNewer = $state(false), messagesLoaded = $state(false);
+const locations = new Map<string, { id: string; position: WindowPosition }>();
+let chatHistory = $state<string[]>([]), spaceHistory = $state<string[]>([]), topicHistory = $state<string[]>([]);
 let draft = $state(''), mentions = $state(''), reply = $state(''), editing = $state<Envelope>();
 let title = $state(''), opening = $state(''), createOpen = $state(false), settingsKey = $state(0);
-let chatPage = '', spacePage = '', topicPage = '';
+let chatPage = $state(''), spacePage = $state(''), topicPage = $state('');
 let cursor = '', generation = 0, stopped = false, refreshing = false, retryAt = 0;
 let retrySend = $state<{ id: string; key: string; text: string; reply: string; chat: boolean; mentions: string[] }>();
 let retryTopic = $state<{ space: string; title: string; text: string; key: string }>();
 const seen = new Set<string>();
 function clearView() {
   selected = undefined; topic = undefined; messages = []; profiles = {}; mute = undefined; activity = []; activityUnavailable = false;
-  draft = ''; mentions = ''; reply = ''; editing = undefined; messageCursor = ''; nextMessage = ''; previousMessages = [];
+  draft = ''; mentions = ''; reply = ''; editing = undefined; position = { direction:'latest', anchor:0 }; hasOlder = false; hasNewer = false; messagesLoaded = false;
 }
 function clearPrivate() {
   generation++; clearView(); chats = []; spaces = []; topics = []; attention = {}; space = undefined;
-  chatPage = ''; spacePage = ''; topicPage = '';
+  chatPage = ''; spacePage = ''; topicPage = ''; chatHistory = []; spaceHistory = []; topicHistory = []; locations.clear();
   settings = undefined; createOpen = false; title = ''; opening = ''; notice = ''; seen.clear();
 }
 function failed(cause: unknown) {
@@ -69,8 +73,8 @@ async function action<T>(work: () => Promise<T>): Promise<T | undefined> {
   while (refreshing) await new Promise(resolve => setTimeout(resolve, 20));
   try { return await work(); } catch (cause) { failed(cause); } finally { busy = false; }
 }
-async function loadLists() {
-  const c = await page<Chat>('chats', {}, chatPage); const s = await page<Space>('spaces', {}, spacePage);
+async function loadLists(chat = chatPage, forum = spacePage) {
+  const c = await page<Chat>('chats', {}, chat); const s = await page<Space>('spaces', {}, forum);
   const counts: Record<string, Attention> = {};
   for (const item of c.items) counts[item.channel.id] = await request('notifications', { id: item.channel.id });
   chats = c.items; chatCursor = c.next_cursor; spaces = s.items; spaceCursor = s.next_cursor; attention = counts;
@@ -81,41 +85,80 @@ async function connect() {
     settings = await request<Settings>('settings'); await loadLists(); connected = true; settingsKey++;
   });
 }
-async function loadMessages() {
+async function loadMessages(target: WindowPosition = position) {
   if (!selected) return;
   const id = selected.id, epoch = generation;
-  const result = await page<Envelope>('messages', { id }, messageCursor);
+  const result = await request<{ items: Envelope[]; has_older: boolean; has_newer: boolean }>('message_window', { id, ...target });
   const authors: Record<string, Profile> = {};
   for (const author of new Set(result.items.map(m => m.base.author_id))) authors[author] = await request('profile', { id: author });
   const preferences = await request<Mute>('conversation_preferences', { id });
   if (epoch !== generation || selected?.id !== id) return;
-  messages = result.items; nextMessage = result.next_cursor; profiles = authors; mute = preferences;
+  messages = result.items; hasOlder = result.has_older; hasNewer = result.has_newer; profiles = authors; mute = preferences; messagesLoaded = true;
+  position = target.direction !== 'latest' && messages.length ? { direction:'after', anchor:messages[0].base.position - 1 } : { ...target };
 }
 async function selectConversation(value: Conversation) {
   await action(async () => {
     generation++; clearView(); selected = await request<Conversation>('conversation', { id: value.id });
     if (selected.kind === 'topic') topic = await request<Topic>('topic', { id: selected.id });
+    position = { direction:selected.kind === 'channel' ? 'latest' : 'after', anchor:0 };
     await loadMessages(); await tick(); document.getElementById(headingId)?.focus();
   });
 }
 async function selectSpace(value: Space) {
   await action(async () => {
-    generation++; clearView(); space = value; topicPage = ''; const result = await page<Topic>('topics', { space: value.id });
+    generation++; clearView(); space = value; topicPage = ''; topicHistory = []; locations.delete('forum'); const result = await page<Topic>('topics', { space: value.id });
     topics = result.items; topicCursor = result.next_cursor;
   });
 }
 async function switchTab(value: typeof tab) {
+  if (value === tab) return;
   await action(async () => {
+    if (selected) locations.set(tab, { id:selected.id, position:{ ...position } });
+    else locations.delete(tab);
     generation++; clearView(); tab = value; createOpen = false;
     if (value === 'settings') settingsKey++;
+    const saved = locations.get(value);
+    if (saved) {
+      selected = await request<Conversation>('conversation', { id:saved.id });
+      if (selected.kind === 'topic') topic = await request<Topic>('topic', { id:selected.id });
+      position = { ...saved.position }; await loadMessages();
+    }
   });
 }
-async function navigateMessages(next: boolean) {
+async function navigateMessages(direction: 'latest' | 'before' | 'after') {
   await action(async () => {
-    if (next) { previousMessages = [...previousMessages, messageCursor]; messageCursor = nextMessage; }
-    else { messageCursor = previousMessages.at(-1) || ''; previousMessages = previousMessages.slice(0, -1); }
-    await loadMessages();
+    const target = { direction, anchor:direction === 'latest' ? 0 : direction === 'before' ? messages[0].base.position : messages.at(-1)!.base.position };
+    messagesLoaded = false; await loadMessages(target);
   });
+}
+async function navigateList(kind: 'chat' | 'space' | 'topic', direction: 'next' | 'previous' | 'first') {
+  await action(async () => {
+    const current = kind === 'chat' ? chatPage : kind === 'space' ? spacePage : topicPage;
+    const next = kind === 'chat' ? chatCursor : kind === 'space' ? spaceCursor : topicCursor;
+    let history = kind === 'chat' ? chatHistory : kind === 'space' ? spaceHistory : topicHistory;
+    const target = direction === 'next' ? next : direction === 'previous' ? history.at(-1) || '' : '';
+    history = direction === 'next' ? [...history, current].slice(-100) : direction === 'previous' ? history.slice(0,-1) : [];
+    if (kind === 'chat') { await loadLists(target, spacePage); chatPage = target; chatHistory = history; }
+    else if (kind === 'space') { await loadLists(chatPage, target); spacePage = target; spaceHistory = history; }
+    else if (space) { const p = await page<Topic>('topics', { space:space.id }, target); topics = p.items; topicCursor = p.next_cursor; topicPage = target; topicHistory = history; }
+  });
+}
+export async function activate() {
+  if (busy) throw { code:'Busy', message:'This community is finishing an action. Try switching again shortly.' };
+  if (!connected) { await connect(); return; }
+  while (refreshing) await new Promise(resolve => setTimeout(resolve,20));
+  refreshing = true;
+  try {
+    settings = await request<Settings>('settings');
+    await loadLists();
+    if (space) { const p = await page<Topic>('topics', { space:space.id }, topicPage); topics = p.items; topicCursor = p.next_cursor; }
+    if (selected) {
+      selected = await request<Conversation>('conversation', { id:selected.id });
+      if (selected.kind === 'topic') topic = await request<Topic>('topic', { id:selected.id });
+      await loadMessages();
+    }
+  } catch (cause) { clearPrivate(); connected = false; failed(cause); }
+  finally { refreshing = false; }
 }
 async function send() {
   if (!selected || !draft.trim()) return;
@@ -143,8 +186,8 @@ async function openTopic() {
     const fields = { space: space!.id, title, text: opening };
     if (!retryTopic || retryTopic.space !== fields.space || retryTopic.title !== title || retryTopic.text !== opening) retryTopic = { ...fields, key: crypto.randomUUID() };
     const result = await request<{ topic: Topic }>('open_topic', retryTopic); retryTopic = undefined;
-    title = ''; opening = ''; createOpen = false; selected = result.topic.conversation; topic = result.topic;
-    const list = await page<Topic>('topics', { space: space!.id }); topics = list.items; topicCursor = list.next_cursor;
+    title = ''; opening = ''; createOpen = false; selected = result.topic.conversation; topic = result.topic; position = { direction:'after', anchor:0 }; messagesLoaded = false;
+    const list = await page<Topic>('topics', { space: space!.id }, topicPage); topics = list.items; topicCursor = list.next_cursor;
     await loadMessages();
   });
 }
@@ -203,7 +246,7 @@ async function poll() {
     } else failed(cause);
   } finally { refreshing = false; }
 }
-$effect(() => { onstatus(connected, notice); });
+$effect(() => { onstatus(connected, notice); ontheme(settings?.theme || 'system'); onidentity(settings?.profile.display_name || ''); });
 let typingAt = 0;
 function typing() { typingAt = Date.now(); }
 onMount(() => {
@@ -231,28 +274,28 @@ onMount(() => {
       <aside aria-label={tab === 'chat' ? 'Channels' : 'Forum spaces'}>
         <p class="eyebrow">{tab === 'chat' ? 'CHANNELS' : 'FORUM SPACES'}</p>
         {#if tab === 'chat'}
-          {#each chats as chat}<button class="list-item" class:selected={selected?.id === chat.channel.id} disabled={busy} onclick={() => selectConversation(chat.channel)}><span># {chat.channel.title}</span>{#if attention[chat.channel.id]?.attention_count}<span class="count">{attention[chat.channel.id].attention_count}{attention[chat.channel.id].attention_capped ? '+' : ''}</span>{/if}</button>{/each}
+          {#each chats as chat}<button class="list-item" class:selected={selected?.id === chat.channel.id} aria-current={selected?.id === chat.channel.id ? 'page' : undefined} disabled={busy} onclick={() => selectConversation(chat.channel)}><span># {chat.channel.title}</span>{#if attention[chat.channel.id]?.attention_count}<span class="count">{attention[chat.channel.id].attention_count}{attention[chat.channel.id].attention_capped ? '+' : ''}</span>{/if}</button>{/each}
           {#if !chats.length}<p class="muted">No channels are available to you yet. Ask an administrator to add you.</p>{/if}
-          {#if chatCursor}<button disabled={busy} onclick={() => action(async () => { chatPage = chatCursor; const p = await page<Chat>('chats', {}, chatPage); chats = p.items; chatCursor = p.next_cursor; })}>Next channels</button>{/if}
+          <div class="pagination"><button disabled={busy || !chatHistory.length} onclick={() => navigateList('chat','previous')}>Previous channels</button><button disabled={busy || !chatCursor} onclick={() => navigateList('chat','next')}>Next channels</button>{#if chatPage}<button disabled={busy} onclick={() => navigateList('chat','first')}>First channels</button>{/if}</div>
         {:else}
-          {#each spaces as item}<button class="list-item" class:selected={space?.id === item.id} disabled={busy} onclick={() => selectSpace(item)}>{item.title}</button>{/each}
+          {#each spaces as item}<button class="list-item" class:selected={space?.id === item.id} aria-current={space?.id === item.id ? 'page' : undefined} disabled={busy} onclick={() => selectSpace(item)}>{item.title}</button>{/each}
           {#if !spaces.length}<p class="muted">No forum spaces are available to you yet. Ask an administrator to add you.</p>{/if}
-          {#if spaceCursor}<button disabled={busy} onclick={() => action(async () => { spacePage = spaceCursor; const p = await page<Space>('spaces', {}, spacePage); spaces = p.items; spaceCursor = p.next_cursor; })}>Next spaces</button>{/if}
+          <div class="pagination"><button disabled={busy || !spaceHistory.length} onclick={() => navigateList('space','previous')}>Previous spaces</button><button disabled={busy || !spaceCursor} onclick={() => navigateList('space','next')}>Next spaces</button>{#if spacePage}<button disabled={busy} onclick={() => navigateList('space','first')}>First spaces</button>{/if}</div>
         {/if}
-        <button class="refresh" disabled={busy} onclick={() => action(async () => { chatPage = ''; spacePage = ''; await loadLists(); if (space) { topicPage = ''; const p = await page<Topic>('topics', { space: space.id }); topics = p.items; topicCursor = p.next_cursor; } })}>Refresh lists</button>
+        <button class="refresh" disabled={busy} onclick={() => action(async () => { await loadLists('', ''); chatPage = ''; spacePage = ''; chatHistory = []; spaceHistory = []; if (space) { const p = await page<Topic>('topics', { space: space.id }); topics = p.items; topicCursor = p.next_cursor; topicPage = ''; topicHistory = []; } })}>Refresh lists</button>
         {#if retrySend || retryTopic}<button disabled={busy} onclick={retryPending}>Retry pending action</button>{/if}
       </aside>
       <main class="conversation">
         {#if tab === 'forum' && space && !selected}
-          <div class="section-title"><div><p class="eyebrow">FORUM</p><h1>{space.title}</h1></div><button class="primary" disabled={busy} onclick={() => createOpen = !createOpen}>New topic</button></div>
+          <div class="section-title"><div><p class="eyebrow">FORUM</p><h1 id={headingId} tabindex="-1">{space.title}</h1></div><button class="primary" disabled={busy} onclick={() => createOpen = !createOpen}>New topic</button></div>
           {#if createOpen}<form class="new-topic" onsubmit={event => { event.preventDefault(); openTopic(); }}><label>Topic title<input disabled={busy} bind:value={title} required maxlength="200" /></label><label>Opening message<textarea disabled={busy} bind:value={opening} required rows="5"></textarea></label><button class="primary" disabled={busy}>Create topic</button></form>{/if}
           {#each topics as item}<button class="topic-row" disabled={busy} onclick={() => selectConversation(item.conversation)}><strong>{item.conversation.title}</strong><span>{item.closed ? 'Closed' : 'Open'}</span></button>{/each}
           {#if !topics.length}<p class="muted">Start the first discussion in this space.</p>{/if}
-          {#if topicCursor}<button disabled={busy} onclick={() => action(async () => { topicPage = topicCursor; const p = await page<Topic>('topics', { space: space!.id }, topicPage); topics = p.items; topicCursor = p.next_cursor; })}>Next topics</button>{/if}
+          <div class="pagination"><button disabled={busy || !topicHistory.length} onclick={() => navigateList('topic','previous')}>Previous topics</button><button disabled={busy || !topicCursor} onclick={() => navigateList('topic','next')}>Next topics</button>{#if topicPage}<button disabled={busy} onclick={() => navigateList('topic','first')}>First topics</button>{/if}</div>
         {:else if selected}
           <div class="section-title"><div><p class="eyebrow">{selected.kind === 'channel' ? 'CHAT' : 'DISCUSSION'}</p><h1 id={headingId} tabindex="-1">{selected.title}</h1></div>
             <div class="toolbar">
-              {#if tab === 'forum'}<button disabled={busy} onclick={() => action(async () => { generation++; clearView(); })}>Topics</button>{/if}
+              {#if tab === 'forum'}<button disabled={busy} onclick={() => action(async () => { generation++; clearView(); locations.delete('forum'); await tick(); document.getElementById(headingId)?.focus(); })}>Back to topics</button>{/if}
               {#if mute}<button disabled={busy} onclick={() => action(async () => { mute = await request<Mute>('mute', { id: selected!.id, revision: mute!.revision, muted: !mute!.muted }); await loadLists(); })}>{mute.muted ? 'Unmute' : 'Mute'}</button>{/if}
               {#if topic && ['owner', 'moderator'].includes(selected.role)}<button disabled={busy} onclick={() => action(async () => { topic = await request<Topic>('close', { id: selected!.id, revision: topic!.revision, closed: !topic!.closed }); await loadMessages(); })}>{topic.closed ? 'Reopen topic' : 'Close topic'}</button>{/if}
             </div>
@@ -260,9 +303,9 @@ onMount(() => {
           {#if topic?.closed}<p class="banner">This topic is closed to new replies.</p>{/if}
           <section class="timeline" aria-label="Messages">
             {#each messages as message (message.base.id)}<Message disabled={busy} {message} profile={profiles[message.base.author_id]} timezone={settings?.timezone} own={message.base.author_id === settings?.profile.principal_id} moderator={['owner', 'moderator'].includes(selected.role)} onreply={topic?.closed ? undefined : composeReply} onedit={editMessage} onhide={hideMessage} />{/each}
-            {#if !messages.length}<p class="empty">No messages yet. Say hello.</p>{/if}
+            {#if !messagesLoaded}<p class="empty" role="status">{error ? 'Messages could not be loaded. Choose Latest to retry.' : 'Loading messages…'}</p>{:else if !messages.length}<p class="empty">No messages yet. Say hello.</p>{/if}
           </section>
-          <div class="pagination"><button disabled={busy || !previousMessages.length} onclick={() => navigateMessages(false)}>Previous messages</button><button disabled={busy || !nextMessage} onclick={() => navigateMessages(true)}>Next messages</button><button disabled={busy || !messages.length} onclick={() => action(async () => { await request('read', { id: selected!.id, position: messages.at(-1)!.base.position }); await loadLists(); notice = 'Read through the displayed messages.'; })}>Mark displayed read</button></div>
+          <div class="pagination"><button disabled={busy || !hasOlder || !messages.length} onclick={() => navigateMessages('before')}>Older messages</button><button disabled={busy || !hasNewer || !messages.length} onclick={() => navigateMessages('after')}>Newer messages</button><button disabled={busy} onclick={() => navigateMessages('latest')}>Latest</button><button disabled={busy || !messagesLoaded || !messages.length} onclick={() => action(async () => { await request('read', { id: selected!.id, position: messages.at(-1)!.base.position }); await loadLists(); notice = 'Read through the displayed messages.'; })}>Mark shown messages read</button></div><p class="muted">Earlier messages will also be marked read.</p>
           {#if selected.kind === 'channel'}<p class="activity" aria-live="polite">{activityUnavailable ? 'Live activity unavailable' : activity.filter(a => a.principal_id !== settings?.profile.principal_id && a.typing).length ? 'Someone is typing…' : `${activity.length} present`}</p>{/if}
           {#if !topic?.closed || editing}<form class="composer" onsubmit={event => { event.preventDefault(); send(); }}>
             {#if reply || editing}<p>{editing ? 'Editing message' : `Reply to ${reply.slice(0, 8)}`} <button disabled={busy} type="button" onclick={() => { editing = undefined; reply = ''; draft = ''; }}>Cancel</button></p>{/if}

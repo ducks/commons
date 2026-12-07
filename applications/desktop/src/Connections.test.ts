@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import App from './App.svelte';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
-const connection = (id: string) => ({ id, origin:`https://${id}.example`, node_id:id, community_id:id, principal_id:id, remembered:true, storage_pending:false, removing:false });
+const connection = (id: string) => ({ id, origin:`https://${id}.example`, label:'', node_id:id, community_id:id, principal_id:id, remembered:true, storage_pending:false, removing:false });
 function fixture() {
   let records = [connection('one'), connection('two')];
   const pending = new Map<string, (value: unknown) => void>();
@@ -21,6 +21,7 @@ function fixture() {
     if (id === 'local') throw { code:'Unavailable' };
     const c = { id:'same-id', scope_id:'same-id', title:`${id} chat`, kind:'channel', role:'member' };
     switch (a.request.op) {
+      case 'message_window': return { items:[], has_older:false, has_newer:false };
       case 'begin': return `cursor-${id}`;
       case 'settings': return { profile:{ principal_id:id, kind:'human', display_name:id, avatar:'circle' }, revision:1, timezone:'UTC', theme:'light', notification_level:'all' };
       case 'chats': return { items:[{ channel:c }], next_cursor:'' };
@@ -66,6 +67,7 @@ it('destroys a removed workspace while an outstanding response stays isolated', 
   await fireEvent.input(view.getByRole('textbox', { name:'Message' }), { target:{ value:'Pending removal' } });
   await fireEvent.click(view.getByRole('button', { name:'Send message' }));
   await waitFor(() => expect(pending.has('one')).toBe(true));
+  await fireEvent.click(view.getByRole('button', { name:'Community settings' }));
   await fireEvent.click(view.getByRole('button', { name:'Remove community' }));
   await waitFor(() => expect(view.queryByRole('button', { name:/one.example/ })).toBeNull());
   pending.get('one')!(null);

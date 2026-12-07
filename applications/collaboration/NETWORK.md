@@ -159,3 +159,21 @@ the VM; no production credentials are needed.
 This proves the API boundary. Packaged desktop connections are implemented in
 slice 013; the broader server-plus-two-client demonstration remains 014. No new database schema is needed
 for this adapter; schema 9 and the local CLI/D-Bus interface remain supported.
+
+## Positional message windows
+
+Protocol 1 discovery now advertises `message_windows`. The additive
+`message_window` operation accepts `id`, `direction` (`latest`, `before`, `after`)
+and an unsigned `anchor` that must fit PostgreSQL bigint. Latest requires zero;
+before/after exclude the anchor, and after zero starts at the beginning.
+
+The result contains chronological sanitized `items`, `has_older`, and
+`has_newer`. It returns at most 20 messages, capped further by service and network
+message-page/response limits. Empty results have both flags false. Queries use
+the conversation/position index and perform ordinary membership and final session
+checks. Reading does not modify read state. Existing cursor pagination is unchanged.
+The matching local D-Bus method is `GetMessageWindow(MessageWindowQuery)`.
+
+New desktop message navigation requires this capability; an older server produces
+an explicit update-required state. See [.arf/MESSAGE-WINDOWS.md](../../.arf/MESSAGE-WINDOWS.md)
+for client request budgets and restoration behavior.
