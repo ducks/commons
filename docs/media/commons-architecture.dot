@@ -1,0 +1,41 @@
+digraph Commons {
+  graph [rankdir=TB, newrank=true, bgcolor="#f7f8f4", pad=0.45, nodesep=0.42, ranksep=0.55, splines=polyline, fontname="DejaVu Sans", fontsize=28, fontcolor="#233b34", labelloc=t, label="Commons\nWeb UI. Native Linux services. Networked communities.", dpi=180, compound=true];
+  node [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#c1d0c6", fontname="DejaVu Sans", fontsize=15, fontcolor="#233b34", margin="0.22,0.17", penwidth=1.3];
+  edge [color="#507969", penwidth=1.8, arrowsize=0.75, fontname="DejaVu Sans", fontsize=11, fontcolor="#38584b"];
+
+  subgraph cluster_desktop {
+    label="LINUX DESKTOP"; fontsize=17; color="#a7beb0"; style="rounded,filled"; fillcolor="#eef3ed"; margin=24;
+    wm [label="Window manager\nLauncher · terminal", fillcolor="#e2ebdf"];
+    subgraph cluster_window {
+      label="Commons native window"; fontsize=14; color="#b7cbc0"; fillcolor="#ffffff"; margin=18;
+      ui [label="Svelte interface\nHTML · CSS · JavaScript", fillcolor="#244c46", fontcolor="#ffffff", color="#244c46"];
+      host [label="Tauri / Rust host\nApplication commands & transport", fillcolor="#dcebe1"];
+      ui -> host [label="application commands"];
+    }
+    keyring [label="Linux Secret Service\nSaved device credentials", shape=box, fillcolor="#e9eee4"];
+    bus [label="System D-Bus\nAuthenticated Linux caller"];
+    local [label="Collaboration service\nRust · managed by systemd"];
+    localdb [shape=cylinder, label="PostgreSQL\nIdentities · permissions · messages", fillcolor="#e1ece4"];
+    wm -> ui [label="launches", lhead=cluster_window];
+    host -> keyring [label="credential storage", style=dashed];
+    host -> bus [label="local operations"];
+    bus -> local;
+    local -> localdb;
+  }
+
+  subgraph cluster_remote {
+    label="REMOTE COMMUNITY SERVER"; fontsize=17; color="#9cb7c9"; style="rounded,filled"; fillcolor="#edf3f7"; margin=24;
+    tls [label="nginx\nTLS termination", fillcolor="#dce9f1", color="#a7bfce"];
+    remote [label="Collaboration service\nRust · managed by systemd", color="#a7bfce"];
+    remotedb [shape=cylinder, label="PostgreSQL\nCommunity identities & content", fillcolor="#dce9f1", color="#a7bfce"];
+    tls -> remote [label="loopback HTTP", color="#54768e", fontcolor="#54768e"];
+    remote -> remotedb [color="#54768e"];
+  }
+  {rank=same; bus; tls; keyring;}
+  {rank=same; local; remote;}
+  {rank=same; localdb; remotedb;}
+  host -> tls [label="remote HTTPS\ndevice session", color="#416b8a", fontcolor="#416b8a", penwidth=2.3, lhead=cluster_remote];
+  note [shape=plain, style="", fontsize=12, fontcolor="#617268", label="A desktop can use local services, remote communities, or both.\nRemote participants do not need Linux accounts on the server.\nImplemented collaboration architecture · communities are independent"];
+  localdb -> note [style=invis];
+  remotedb -> note [style=invis];
+}

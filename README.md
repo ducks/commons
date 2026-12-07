@@ -1,13 +1,24 @@
 # Commons
 
-A Linux-based operating environment for content and collaboration.
+An experiment in building a community platform as a Linux desktop environment.
+
+Commons started with a question prompted by discussions of “DiscourseOS”: what
+would a community platform look like if it used Linux services, native desktop
+windows, and the operating system's existing infrastructure?
+
+The result is a working prototype with chat, forums, and connections to remote
+communities. It is an architectural experiment, not a production-ready platform
+or a Discourse-compatible implementation.
+
+![Alice's Linux desktop hosting a community, with messages from Bob's separate VM](docs/media/alice-chat.png)
+
+The [two-machine walkthrough](NETWORK-DEMO.md) demonstrates joining a community,
+exchanging chat and forum messages, stopping the service, and reconnecting.
+See the [screenshot gallery and downloadable diagram](docs/media/README.md).
 
 Applications are independently built Rust services and clients. NixOS assembles
 their systemd lifecycle, Linux identities, storage and D-Bus integration.
 Use existing Linux facilities before introducing a Commons-specific framework.
-
-This repository starts a focused implementation. The previous DiscourseOS
-experiment remains in ../discourse-os; its features have not been migrated here.
 
 ## How the desktop fits into Linux
 
@@ -15,34 +26,11 @@ Commons uses web technology for its interface and Linux services for its runtime
 The Svelte UI runs inside a native Tauri window. Its Rust host routes local
 operations through system D-Bus or connects to another community over HTTPS.
 
-```mermaid
-flowchart TB
-    subgraph desktop["Linux desktop"]
-        WM["Window manager · launcher · terminal"]
-        subgraph app["Commons native window"]
-            UI["Svelte UI<br/>HTML · CSS · JavaScript"]
-            HOST["Tauri / Rust host"]
-            UI -->|Application commands| HOST
-        end
-        WM --> UI
-        KEYRING["Linux Secret Service<br/>Saved device credentials"]
-        HOST --> KEYRING
-        BUS["System D-Bus<br/>Authenticated Linux caller"]
-        HOST -->|Local operations| BUS
-        SERVICE["Commons collaboration service<br/>Managed by systemd"]
-        BUS --> SERVICE
-        PG[("Local PostgreSQL<br/>Identities · permissions · messages")]
-        SERVICE --> PG
-    end
+[![Commons desktop and service architecture](docs/media/commons-architecture.png)](docs/media/commons-architecture.svg)
 
-    subgraph remote["Another machine hosting a community"]
-        TLS["nginx · HTTPS"]
-        REMOTE["Commons collaboration service<br/>Managed by systemd"]
-        DB[("PostgreSQL")]
-        TLS --> REMOTE --> DB
-    end
-    HOST -->|Remote operations · device session| TLS
-```
+[PNG](docs/media/commons-architecture.png) ·
+[SVG](docs/media/commons-architecture.svg) ·
+[diagram source](docs/media/commons-architecture.dot)
 
 Linux supplies the desktop, process supervision, local IPC, account identity and
 credential storage. Commons services enforce collaboration permissions and own

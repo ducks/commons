@@ -67,3 +67,10 @@ network-demo-build:
 	nix-build nix/showcase.nix -A driverInteractive -o result-network-demo
 network-demo-test:
 	nix-build nix/showcase.nix -o result-network-demo-test
+
+.PHONY: architecture-diagram share-pack
+architecture-diagram:
+	dot -Tpng docs/media/commons-architecture.dot -o docs/media/commons-architecture.png
+	dot -Tsvg docs/media/commons-architecture.dot -o docs/media/commons-architecture.svg
+share-pack:
+	python3 scripts/build-share-pack.py
