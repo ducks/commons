@@ -28,6 +28,39 @@ Already delivered content cannot be recalled.
 
 ## Root administration
 
+Find existing remote accounts and their retained device sessions before issuing
+a replacement invitation or revoking a device:
+
+```sh
+commonsctl remote-members --limit 50
+commonsctl remote-members --limit 50 --after PRINCIPAL_UUID
+commonsctl device-sessions PRINCIPAL_UUID --limit 50
+commonsctl device-sessions PRINCIPAL_UUID --limit 50 --after SESSION_UUID
+```
+
+Both commands return JSON with `items` and `next_after`. Use a nonempty
+`next_after` as the next request's `--after`; empty means the end. Limits must be
+between 1 and the configured `maxPageSize` (default 100). These are root-only
+system D-Bus operations, not HTTP or desktop endpoints. They expose no secret
+or credential hash. Local/system identities are excluded from `remote-members`.
+
+Member entries include `principal_id`, `display_name`, and `enabled`, including
+disabled members. Names are user-editable and not unique; verify the principal
+ID against your administrative records rather than treating a name as identity
+proof. Uncustomized profiles use the default display name `Member`.
+
+Session entries include `session_id`, `device_label`, `expires_at_ms`, `revoked`,
+`expired`, and `active`. Active means the member is enabled and the session is
+neither revoked nor expired at query time. It does not mean the device is online.
+Labels are user-supplied and not proof of device ownership. There is no last-seen
+tracking. Expired/revoked records may be pruned by subsequent enrollment; this
+inventory is current retained state, not a permanent audit log.
+
+Pagination is by canonical UUID, not creation time. Each page sees current state;
+there is no snapshot across pages. A concurrent insertion before the boundary
+requires a fresh scan. A missing or non-remote principal in `device-sessions` is
+an error; an existing remote member with no retained sessions returns an empty page.
+
 Create a new-member invitation, granting only the selected scopes:
 
 ```sh
@@ -51,6 +84,11 @@ commonsctl issue-invite --target-principal PRINCIPAL_UUID > pairing.json
 Pairing cannot add grants or target local/system/bot/disabled identities. The
 network adapter delivers redemption over TLS; there is intentionally no
 CLI argument that accepts bearer secrets or remote operations over local D-Bus.
+
+For an expired/lost device, find the member with `remote-members`, inspect
+`device-sessions`, revoke the old session if it is still active, then issue a
+pairing invitation with that member's `principal_id`. This preserves the account,
+membership and content. A new-member invitation would create a separate account.
 
 ```sh
 commonsctl invite-status INVITE_UUID
