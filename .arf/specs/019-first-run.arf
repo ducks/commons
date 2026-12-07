@@ -5,7 +5,7 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 
 [context]
 id = "019-first-run"
-status = "planned"
+status = "in-progress"
 depends_on = ["018-account-inventory"]
 branch = "feat/first-run"
 spec = ".arf/UX.md"

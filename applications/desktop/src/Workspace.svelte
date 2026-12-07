@@ -232,11 +232,11 @@ onMount(() => {
         <p class="eyebrow">{tab === 'chat' ? 'CHANNELS' : 'FORUM SPACES'}</p>
         {#if tab === 'chat'}
           {#each chats as chat}<button class="list-item" class:selected={selected?.id === chat.channel.id} disabled={busy} onclick={() => selectConversation(chat.channel)}><span># {chat.channel.title}</span>{#if attention[chat.channel.id]?.attention_count}<span class="count">{attention[chat.channel.id].attention_count}{attention[chat.channel.id].attention_capped ? '+' : ''}</span>{/if}</button>{/each}
-          {#if !chats.length}<p class="muted">No channels yet. Ask an administrator to add you.</p>{/if}
+          {#if !chats.length}<p class="muted">No channels are available to you yet. Ask an administrator to add you.</p>{/if}
           {#if chatCursor}<button disabled={busy} onclick={() => action(async () => { chatPage = chatCursor; const p = await page<Chat>('chats', {}, chatPage); chats = p.items; chatCursor = p.next_cursor; })}>Next channels</button>{/if}
         {:else}
           {#each spaces as item}<button class="list-item" class:selected={space?.id === item.id} disabled={busy} onclick={() => selectSpace(item)}>{item.title}</button>{/each}
-          {#if !spaces.length}<p class="muted">No forum spaces yet. Ask an administrator to add you.</p>{/if}
+          {#if !spaces.length}<p class="muted">No forum spaces are available to you yet. Ask an administrator to add you.</p>{/if}
           {#if spaceCursor}<button disabled={busy} onclick={() => action(async () => { spacePage = spaceCursor; const p = await page<Space>('spaces', {}, spacePage); spaces = p.items; spaceCursor = p.next_cursor; })}>Next spaces</button>{/if}
         {/if}
         <button class="refresh" disabled={busy} onclick={() => action(async () => { chatPage = ''; spacePage = ''; await loadLists(); if (space) { topicPage = ''; const p = await page<Topic>('topics', { space: space.id }); topics = p.items; topicCursor = p.next_cursor; } })}>Refresh lists</button>

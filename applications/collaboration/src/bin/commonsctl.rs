@@ -228,6 +228,9 @@ enum Command {
         limit: u32,
     },
     IssueInvite {
+        /// Export private desktop invitation text for this HTTPS origin.
+        #[arg(long)]
+        desktop_origin: Option<String>,
         #[arg(long, default_value = "")]
         target_principal: String,
         #[arg(long)]
@@ -721,10 +724,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
         Command::IssueInvite {
+            desktop_origin,
             target_principal,
             scope,
             role,
         } => {
+            let origin = desktop_origin
+                .as_deref()
+                .map(commons_collaboration_api::invitation::https_origin)
+                .transpose()?;
             let request = commons_collaboration_api::InviteRequest {
                 target_principal,
                 grants: scope
@@ -735,10 +743,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     })
                     .collect(),
             };
-            println!(
-                "{}",
-                serde_json::to_string(&proxy.issue_invite(request).await?)?
-            );
+            let invite = proxy.issue_invite(request).await?;
+            if let Some(origin) = origin {
+                println!(
+                    "{}",
+                    serde_json::to_string(
+                        &commons_collaboration_api::invitation::PrivateInvitation {
+                            version: 1,
+                            origin,
+                            invite_id: invite.id,
+                            expires_at_ms: invite.expires_at_ms,
+                            node_id: invite.node_id,
+                            community_id: invite.community_id,
+                            secret: invite.secret,
+                        }
+                    )?
+                );
+            } else {
+                println!("{}", serde_json::to_string(&invite)?);
+            }
             None
         }
         Command::InviteStatus { id } => {

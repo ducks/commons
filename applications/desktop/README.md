@@ -106,6 +106,34 @@ for every Linux desktop, compositor or graphics driver.
 
 ## Connect to communities
 
+First launch checks local access once, with the eight-second D-Bus deadline. With
+no usable local service or saved connections it shows **Welcome to Commons**.
+Returning users resume their last selected community when available, falling back
+to another connection or local access. Selection is a non-secret key in a private
+`selection.json` next to connection metadata. No content is restored before access.
+
+An operator can export a private desktop invitation:
+
+```sh
+commonsctl issue-invite --scope CHANNEL_UUID --desktop-origin https://community.example.org
+```
+
+Share the entire JSON privately. The default CLI output stays unchanged without
+`--desktop-origin`. In Commons, paste into **Private invitation**, choose **Review
+invitation**, then accept the destination. Version 1 contains `version`, `origin`,
+`node_id`, `community_id`, `invite_id`, `expires_at_ms` and `secret`; unknown/duplicate fields and unsupported
+versions are rejected. Text is limited to 4096 UTF-8 bytes, origin to 1024 bytes,
+code to 256 ASCII alphanumeric/hyphen/underscore bytes, and identities to canonical
+UUIDs. Retain `invite_id` for `commonsctl invite-status` if enrollment is interrupted;
+expiry is enforced by the server. TLS and both expected IDs are verified before any code is sent. No clipboard
+polling, public invitation URL, or automatic redemption is used. Local display
+labels remain part of slice 020.
+
+A successful join offers a skippable display-name step. Profile errors leave the
+connection usable. An uncertain enrollment blocks another submit until explicit
+review; ask the operator to check invite status before using a new pairing invite.
+
+
 Enable HTTPS on the server using the collaboration [network guide](../collaboration/NETWORK.md).
 In the desktop, choose **Add community**, enter its HTTPS origin, and inspect the
 node/community IDs. Accept that identity and paste an administrator-issued
@@ -119,7 +147,7 @@ address and secret fields separately. The first join pins the IDs; unexpected
 replacement requires explicit removal and joining again. Unknown capabilities
 are ignored. One connection per community and up to 16 connections are supported.
 
-**Save session in Linux keyring** uses an already-unlocked default Secret Service
+**Remember this device** uses an already-unlocked default Secret Service
 collection (for example GNOME Keyring), with an encrypted D-Bus session. If it is
 locked or unavailable, unlock it or explicitly uncheck that option before joining.
 Session-only credentials stay in the Rust process and disappear when it exits.

@@ -555,6 +555,8 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "url",
+ "uuid",
  "zbus 5.19.0",
 ]
 

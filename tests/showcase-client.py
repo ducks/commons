@@ -18,10 +18,12 @@ if op == 'join':
     app.click('Add community')
     app.field('Community address', command.get('address', 'https://alice'))
     app.click('Inspect community')
-    app.has(invite['node_id'])
+    app.has('You are joining')
+    assert invite['node_id'] in app.js('return document.body.textContent')
     app.field('Invitation secret', invite['secret'])
     app.field('Device name', command['name'] + ' desktop')
     app.click('Accept identity and join')
+    app.click('Skip for now')
     app.click('# Workshop')
     connection = app.manage('list')['data'][0]['id']
     settings = app.operation(connection, 'settings')['data']

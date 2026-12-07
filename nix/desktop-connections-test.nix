@@ -42,7 +42,15 @@ let
         limits = { max_request_bytes = 1024; max_response_bytes = 65536; max_page_size = 1; max_message_page_size = 1; max_event_batch = 1; max_message_bytes = 128; request_timeout_seconds = 10; max_connections = 8; max_concurrent_requests = 2; requests_per_minute = 6000; enrollments_per_minute = 60; };
       }}'";
     };
-    networking.firewall.allowedTCPPorts = [ 444 445 ];
+    services.nginx.virtualHosts.interrupted-enrollment = {
+      onlySSL = true;
+      listen = [{ addr = "0.0.0.0"; port = 446; ssl = true; }];
+      sslCertificate = "${certificates}/cert.pem";
+      sslCertificateKey = "${certificates}/key.pem";
+      locations."/v1/node".proxyPass = "http://127.0.0.1:4891";
+      locations."/v1/enroll".return = "444";
+    };
+    networking.firewall.allowedTCPPorts = [ 444 445 446 ];
     users.users.operator = { isNormalUser = true; uid = 1100; extraGroups = [ "commons-members" ]; };
     system.stateVersion = "26.05";
   };
@@ -94,7 +102,10 @@ in pkgs.testers.runNixOSTest {
       channel = call("create-channel", name + " workshop")
       space = call("create-space", name + " discussions")
       invite = json.loads(server.succeed("commonsctl issue-invite --scope " + channel["id"] + " --scope " + space["id"]))
-      seed[name] = {"invite":invite,"channel":channel,"space":space}
+      desktop_invite = json.loads(server.succeed("commonsctl issue-invite --desktop-origin https://" + name + " --scope " + channel["id"] + " --scope " + space["id"]))
+      exported_status = json.loads(server.succeed("commonsctl invite-status " + desktop_invite["invite_id"]))
+      assert exported_status["expires_at_ms"] == desktop_invite["expires_at_ms"]
+      seed[name] = {"invite":invite,"desktop_invite":desktop_invite,"channel":channel,"space":space}
     client.wait_for_unit("desktop-alice.service")
     client.wait_for_open_port(4445, timeout=60)
     client.succeed("printf %s " + shlex.quote(json.dumps(seed)) + " > /tmp/connections-seed.json")
