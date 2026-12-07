@@ -11,6 +11,7 @@ function fixture() {
   vi.mocked(invoke).mockImplementation(async (command, args) => {
     const a = args as { connection: string; request: Record<string, unknown>; command: Record<string, unknown> };
     if (command === 'connections') {
+      if (a.command.op === 'selection') return '';
       if (a.command.op === 'list') return records;
       if (a.command.op === 'remove') { records = records.filter(c => c.id !== a.command.id); return { warning:'' }; }
       if (a.command.op === 'inspect') return { node_id:'node', community_id:'community', protocol_version:1, capabilities:['chat'] };
@@ -74,6 +75,7 @@ it('destroys a removed workspace while an outstanding response stays isolated', 
 });
 it('requires identity inspection and an explicit storage choice, without silently retrying enrollment', async () => {
   fixture(); const view = render(App);
+  await waitFor(() => expect((view.getByRole('button', { name:'Add community' }) as HTMLButtonElement).disabled).toBe(false));
   await fireEvent.click(view.getByRole('button', { name:'Add community' }));
   expect(view.queryByLabelText('Invitation secret')).toBeNull();
   await fireEvent.input(view.getByLabelText('Community address'), { target:{ value:'https://three.example' } });
@@ -84,6 +86,62 @@ it('requires identity inspection and an explicit storage choice, without silentl
   const joins = vi.mocked(invoke).mock.calls.filter(([, args]) => (args as any)?.command?.op === 'join');
   expect(joins).toHaveLength(1);
   expect(joins[0][1]).toMatchObject({ command:{ node_id:'node', community_id:'community', remember:true } });
+  await fireEvent.click(view.getByRole('button', { name:'Change invitation or address' }));
   await fireEvent.input(view.getByLabelText('Community address'), { target:{ value:'https://different.example' } });
   expect(view.queryByRole('button', { name:'Accept identity and join' })).toBeNull();
+});
+
+it('welcomes a remote-only first launch and probes local access only once', async () => {
+  vi.mocked(invoke).mockImplementation(async (command, args: any) => {
+    if (command === 'connections') return args.command.op === 'list' ? [] : '';
+    throw { code:'Unavailable', message:'No local service' };
+  });
+  const view = render(App);
+  await view.findByRole('heading', { name:'Welcome to Commons' });
+  expect(view.queryByRole('button', { name:'This computer' })).toBeNull();
+  expect(view.queryByText(/Disconnected/)).toBeNull();
+  await fireEvent.click(view.getByRole('button', { name:'Join a community' }));
+  expect(view.getByLabelText('Private invitation')).toBeTruthy();
+  expect(vi.mocked(invoke).mock.calls.filter(([c]) => c === 'service')).toHaveLength(1);
+});
+it('keeps the joined community after profile failure and blocks an uncertain enrollment retry', async () => {
+  let joined = false, uncertain = true;
+  vi.mocked(invoke).mockImplementation(async (command, args: any) => {
+    if (command === 'connections') {
+      switch(args.command.op) {
+        case 'list': return joined ? [connection('one')] : [];
+        case 'selection': return '';
+        case 'inspect_invitation': return { invitation:{ origin:'https://one.example',secret:'private-code' }, discovery:{node_id:'node',community_id:'community',capabilities:['chat']} };
+        case 'join':
+          if (uncertain) throw {code:'EnrollmentUncertain',message:'Ask the administrator to check its status'};
+          joined = true; return { connection:connection('one'),warning:'' };
+      }
+    }
+    if (args.connection === 'local') throw {code:'Unavailable'};
+    if (args.request.op === 'settings') return {profile:{display_name:'Member',avatar:'circle'},revision:1};
+    if (args.request.op === 'save_profile') throw {code:'Conflict',message:'Profile changed. Try again.'};
+    if (args.request.op === 'begin') return 'cursor';
+    return {items:[],next_cursor:'',cursor:'cursor'};
+  });
+  const view = render(App);
+  await fireEvent.click(await view.findByRole('button', {name:'Join a community'}));
+  await fireEvent.input(view.getByLabelText('Private invitation'), {target:{value:'private invitation'}});
+  await fireEvent.click(view.getByRole('button', {name:'Review invitation'}));
+  const join = await view.findByRole('button', {name:'Accept identity and join'});
+  await fireEvent.click(join);
+  await view.findByText('Ask the administrator to check its status');
+  expect((join as HTMLButtonElement).disabled).toBe(true);
+  expect(vi.mocked(invoke).mock.calls.filter(([, a]: any) => a?.command?.op === 'join')).toHaveLength(1);
+  uncertain = false;
+  await fireEvent.click(view.getByRole('button', { name:'Change invitation or address' }));
+  await fireEvent.input(view.getByLabelText('Private invitation'), {target:{value:'new pairing invitation'}});
+  await fireEvent.click(view.getByRole('button', {name:'Review invitation'}));
+  await waitFor(() => expect((view.getByRole('button', {name:'Accept identity and join'}) as HTMLButtonElement).disabled).toBe(false));
+  await fireEvent.click(view.getByRole('button', {name:'Accept identity and join'}));
+  await fireEvent.input(await view.findByLabelText('Display name'), {target:{value:'Alice'}});
+  await fireEvent.click(view.getByRole('button', {name:'Save name and continue'}));
+  await view.findByText('Profile changed. Try again.');
+  await fireEvent.click(view.getByRole('button', {name:'Skip for now'}));
+  expect(view.getByRole('button', {name:/one.example/})).toBeTruthy();
+  expect(vi.mocked(invoke).mock.calls.filter(([, a]: any) => a?.command?.op === 'join')).toHaveLength(2);
 });

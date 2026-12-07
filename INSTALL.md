@@ -129,6 +129,12 @@ public issue, recording, URL, or shell argument. Send one invitation per person;
 default expiry is 24 hours. Delete the secret file after successful delivery and
 redemption, retaining the non-secret invitation/principal IDs if needed for support.
 
+For a single paste into the desktop, add
+`--desktop-origin https://community.example.org` to `issue-invite`. Share the
+complete output privately. Participants choose **Join a community**, paste the
+invitation, review the hostname, and join. The existing JSON format remains the
+default when this option is omitted.
+
 Invitations do not grant ownership. Add `--role moderator` only when moderation
 of the listed scopes is intended. With no scopes the account has no existing
 content access. See [remote administration](applications/collaboration/REMOTE.md)

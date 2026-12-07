@@ -5,9 +5,16 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 
 [context]
 id = "019-first-run"
-status = "planned"
+status = "complete"
 depends_on = ["018-account-inventory"]
 branch = "feat/first-run"
 spec = ".arf/UX.md"
 acceptance = ["Remote-only first run shows Join rather than a failing local workspace; usable local access and returning selections remain available","Versioned private invitation export/paste has strict byte and field limits, verifies TLS and expected IDs before redemption, and leaves the existing CLI format unchanged by default","Keyring readiness is checked before redemption; temporary access is explicit and no enrollment is silently repeated","Successful join offers a skippable profile step and distinguishes no membership from load failure"]
 validation = ["Native fresh/returning/local-only journeys and screenshots","Malformed/oversized invitation, wrong identity, duplicate join, locked keyring and interrupted enrollment tests"]
+
+evidence = "Workspace tests, Documents D-Bus integration, formatting, Clippy and desktop checks passed, including 12 renderer tests and 3 host tests. The real three-machine HTTPS/Secret Service suite passed in 27.79 seconds: fresh welcome, bounded invitation paste, exported invite-status metadata, wrong identity, duplicate join, dropped enrollment transport, locked-keyring preflight, explicit temporary access, profile save/skip, persisted selection, missing-selection fallback, keyring restart and removal. Native two-user local regression passed in 127.02 seconds, including empty authorized membership, chat/forum/settings, access-loss clearing, dark/narrow layouts and desktop entry launch. Inspected full review and narrow welcome screenshots. The first narrow assertion ran before WebKit resize settled; the final test waits for viewport sizing before checking overflow."
+implementation_commit = "9c85536"
+validation_logs = ["/tmp/commons-first-run-final.log", "/tmp/commons-first-run-final-vm.log"]
+vm_outputs = ["/nix/store/hd2myfv34h1x9dcgssicp37s9r0ka7qk-vm-test-run-commons-desktop-connections", "/nix/store/90wkmv4k5xl8jsx383dip013gjmlnl2l-vm-test-run-commons-desktop"]
+screenshots = ["result-desktop-connections-test/screenshots/commons-screenshots/first-run-welcome.png", "result-desktop-connections-test/screenshots/commons-screenshots/first-run-welcome-narrow.png", "result-desktop-connections-test/screenshots/commons-screenshots/first-run-invitation.png", "result-desktop-connections-test/screenshots/commons-screenshots/first-run-profile-alpha.png"]
+limitations = ["Automated NixOS/native qualification, not a first-time participant study or support claim for every Linux desktop", "Local availability is probed once per launch with the existing eight-second D-Bus deadline; hosting instructions remain in INSTALL.md", "Local labels and daily navigation remain slice 020; same-account recovery UI remains slice 022", "The dropped-connection fixture closes transport before redemption; post-commit response loss still requires operator invite-status/pairing recovery"]

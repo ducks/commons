@@ -12,7 +12,7 @@ class Desktop:
         if session: return
         result = self.call('POST', '/session', {'capabilities': {'alwaysMatch': {'webkitgtk:browserOptions': {'binary': '/run/current-system/sw/bin/commons-desktop'}}}})
         self.session = result['sessionId']
-        self.has('This computer')
+        self.wait("document.querySelector('[data-ready=true]') !== null")
     def call(self, method, path, data=None):
         prefix = '/session/' + self.session if self.session else ''
         req = urllib.request.Request('http://127.0.0.1:4445' + prefix + path, data=None if data is None else json.dumps(data).encode(), method=method, headers={'Content-Type':'application/json'})

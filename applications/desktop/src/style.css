@@ -44,3 +44,9 @@ fieldset { border:1px solid var(--line); border-radius:6px; margin-top:12px; } .
 .connection-panel .remember input { width:auto; }
 .connection-tools { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; padding:.5rem 1rem; background:#edf1f6; }
 [hidden] { display:none !important; }
+
+.community-shell { --bg:#f6f7f3; --accent:#236347; --panel:#fff; --ink:#24342f; --subtle:#53645d; --line:#c8d4cc; --tint:#e7efe9; background:var(--panel); color:var(--ink); min-height:100vh; }
+.community-shell > .communities, .community-shell > .connection-tools { background:var(--tint); border-color:var(--line); }
+.connection-panel { line-height:1.6; overflow-wrap:anywhere; }
+.connection-panel button:focus-visible, .communities button:focus-visible { outline:3px solid #507ab0; outline-offset:3px; }
+@media(prefers-color-scheme:dark) { .community-shell { --bg:#171f1c; --accent:#9dd4ae; --panel:#18251f; --ink:#e0e8e2; --subtle:#a9bbb0; --line:#496153; --tint:#23362b; } }

@@ -1,6 +1,7 @@
 use crate::bridge::{Failure, Request};
+use commons_collaboration_api::invitation::{PrivateInvitation, https_origin};
 use commons_collaboration_api::{DeviceSession, Enrollment, network::*};
-use reqwest::{Client, Method, Url};
+use reqwest::{Client, Method};
 use secret_service::{EncryptionType, SecretService};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -70,6 +71,12 @@ pub struct JoinResult {
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     List {},
+    Selection {
+        id: Option<String>,
+    },
+    InspectInvitation {
+        text: String,
+    },
     Inspect {
         address: String,
     },
@@ -100,22 +107,7 @@ pub struct Connections {
     administration: Mutex<()>,
 }
 pub fn origin(address: &str) -> Result<String, Failure> {
-    let url = Url::parse(address)
-        .map_err(|_| fail("InvalidInput", "Enter a full HTTPS community address."))?;
-    if url.scheme() != "https"
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-        || url.path() != "/"
-    {
-        return Err(fail(
-            "InvalidInput",
-            "Use an HTTPS origin without a path, credentials, query or fragment.",
-        ));
-    }
-    Ok(url.origin().ascii_serialization())
+    https_origin(address).map_err(|message| fail("InvalidInput", message))
 }
 fn client() -> Result<Client, Failure> {
     Client::builder()
@@ -227,8 +219,6 @@ impl Connections {
         })
     }
     async fn persist(&self) -> Result<(), Failure> {
-        use std::io::Write;
-        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         let entries = self.entries.lock().await;
         let infos: Vec<_> = entries
             .values()
@@ -236,32 +226,9 @@ impl Connections {
             .map(|entry| &entry.info)
             .collect();
         let bytes = serde_json::to_vec(&infos).map_err(|_| metadata())?;
-        let parent = self.path.parent().ok_or_else(metadata)?;
-        std::fs::create_dir_all(parent).map_err(|_| metadata())?;
-        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
-            .map_err(|_| metadata())?;
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|_| metadata())?
-            .as_nanos();
-        let temporary = self.path.with_extension(format!("{nonce}.tmp"));
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&temporary)
-            .map_err(|_| metadata())?;
-        let result = (|| {
-            file.write_all(&bytes)?;
-            file.sync_all()?;
-            std::fs::rename(&temporary, &self.path)?;
-            std::fs::File::open(parent)?.sync_all()
-        })();
-        if result.is_err() {
-            let _ = std::fs::remove_file(&temporary);
-        }
-        result.map_err(|_| metadata())
+        write_private(&self.path, &bytes)
     }
+
     async fn exchange(
         &self,
         origin: &str,
@@ -459,6 +426,40 @@ impl Connections {
                     .collect::<Vec<_>>(),
             )
             .map_err(|_| metadata()),
+            Command::Selection { id } => {
+                let path = self.path.with_file_name("selection.json");
+                if let Some(id) = id {
+                    if id != "local"
+                        && !id.is_empty()
+                        && !self.entries.lock().await.contains_key(&id)
+                    {
+                        return Err(fail("InvalidInput", "Unknown community selection."));
+                    }
+                    write_private(&path, &serde_json::to_vec(&id).map_err(|_| metadata())?)?;
+                    Ok(Value::Null)
+                } else {
+                    match std::fs::read(&path) {
+                        Ok(bytes) if bytes.len() <= 256 => serde_json::from_slice::<String>(&bytes)
+                            .map(Value::String)
+                            .map_err(|_| metadata()),
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                            Ok(Value::String(String::new()))
+                        }
+                        _ => Err(metadata()),
+                    }
+                }
+            }
+            Command::InspectInvitation { text } => {
+                let invitation = PrivateInvitation::parse(&text)
+                    .map_err(|message| fail("InvalidInput", message))?;
+                let node = self.discovery(&origin(&invitation.origin)?).await?;
+                if node.node_id != invitation.node_id
+                    || node.community_id != invitation.community_id
+                {
+                    return Err(identity());
+                }
+                Ok(serde_json::json!({"invitation":invitation, "discovery":node}))
+            }
             Command::Inspect { address } => {
                 serde_json::to_value(self.discovery(&origin(&address)?).await?)
                     .map_err(|_| metadata())
@@ -506,7 +507,11 @@ impl Connections {
                 .map_err(|_| metadata())?;
                 let response = self
                     .exchange(&address, Method::POST, "/v1/enroll", None, Some(body))
-                    .await?;
+                    .await.map_err(|error| {
+                        if matches!(error.code, "Unavailable" | "InvalidResponse" | "Redirect") {
+                            fail("EnrollmentUncertain", "Joining could not be confirmed. Do not reuse this invitation yet. Ask the administrator to check its status and issue a pairing invitation if it was consumed.")
+                        } else { error }
+                    })?;
                 let session: DeviceSession = serde_json::from_value(response).map_err(|_| fail("InvalidResponse", "Enrollment response was lost or invalid. Ask the administrator to inspect the invite before pairing again."))?;
                 let id = format!("{node_id}:{community_id}:{}", session.principal_id);
                 let info = ConnectionInfo {
@@ -592,6 +597,36 @@ pub async fn connections(
     state.command(command).await
 }
 
+fn write_private(path: &std::path::Path, bytes: &[u8]) -> Result<(), Failure> {
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let parent = path.parent().ok_or_else(metadata)?;
+    std::fs::create_dir_all(parent).map_err(|_| metadata())?;
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
+        .map_err(|_| metadata())?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| metadata())?
+        .as_nanos();
+    let temporary = path.with_extension(format!("{nonce}.tmp"));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temporary)
+        .map_err(|_| metadata())?;
+    let result = (|| {
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        std::fs::rename(&temporary, path)?;
+        std::fs::File::open(parent)?.sync_all()
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result.map_err(|_| metadata())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -636,7 +671,42 @@ mod tests {
             std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600
         );
+        assert!(
+            store
+                .command(Command::Selection {
+                    id: Some("never-write-this-secret".into())
+                })
+                .await
+                .is_err()
+        );
+        store
+            .command(Command::Selection {
+                id: Some("node:community:saved".into()),
+            })
+            .await
+            .unwrap();
         let reopened = Connections::new(path).unwrap();
+        assert_eq!(
+            reopened
+                .command(Command::Selection { id: None })
+                .await
+                .unwrap(),
+            "node:community:saved"
+        );
+        let selection_path = directory.join("selection.json");
+        assert_eq!(
+            std::fs::metadata(&selection_path)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        assert!(
+            !std::fs::read_to_string(selection_path)
+                .unwrap()
+                .contains("secret")
+        );
         let remote = reopened.remote("node:community:saved").await.unwrap();
         assert!(remote.info.storage_pending && remote.info.removing);
         assert!(remote.removed.load(Ordering::SeqCst));

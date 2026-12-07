@@ -2,6 +2,7 @@
 pub mod network;
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
+pub mod invitation;
 mod remote;
 pub use remote::*;
 mod inventory;

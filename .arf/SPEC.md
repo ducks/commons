@@ -17,10 +17,11 @@ Slice 018 adds root-only remote member/device inventory for account recovery.
 It is bounded administrative D-Bus/CLI access, not a public member directory or
 an audit log. No credential material is returned.
 
-The next planned milestone is participant ease of use, defined in [UX.md](UX.md)
-and slices 019-023. It prioritizes joining, everyday navigation, composing and
-recovery over new applications or infrastructure. These UX changes are unimplemented;
-the current behavior described below remains the baseline until each slice passes.
+The current milestone is participant ease of use, defined in [UX.md](UX.md)
+and slices 019-023. Slice 019 implements first-run welcome and returning selection,
+bounded private invitation export/paste, credential choices and optional profile setup.
+Slices 020-023 remain planned: everyday navigation, composing, recovery and usability
+qualification take priority over new applications or infrastructure.
 The future draft policy is bounded process-local state, not persistent offline
 storage; access-loss clearing and credential isolation remain mandatory.
 

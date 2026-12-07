@@ -17,10 +17,12 @@ if op == 'join':
     app.click('Add community')
     app.field('Community address', command['address'])
     app.click('Inspect community')
-    app.has(command['node_id'])
+    app.has('You are joining')
+    assert command['node_id'] in app.js('return document.body.textContent')
     app.field('Invitation secret', command['secret'])
     app.field('Device name', command['name'])
     app.click('Accept identity and join')
+    app.click('Skip for now')
     app.click('# Network workshop')
     result = app.manage('list')
     assert result['ok'], result
