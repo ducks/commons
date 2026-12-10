@@ -69,6 +69,8 @@ it('destroys a removed workspace while an outstanding response stays isolated', 
   await waitFor(() => expect(pending.has('one')).toBe(true));
   await fireEvent.click(view.getByRole('button', { name:'Community settings' }));
   await fireEvent.click(view.getByRole('button', { name:'Remove community' }));
+  expect(view.queryByRole('button', { name:/one.example/ })).not.toBeNull();
+  await fireEvent.click(view.getByRole('button', { name:'Confirm removal' }));
   await waitFor(() => expect(view.queryByRole('button', { name:/one.example/ })).toBeNull());
   pending.get('one')!(null);
   await fireEvent.click(view.getByRole('button', { name:/two.example/ }));

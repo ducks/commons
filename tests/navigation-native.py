@@ -3,6 +3,7 @@ import json
 import re
 import shlex
 import subprocess
+import time
 from pathlib import Path
 
 
@@ -92,6 +93,8 @@ window.fetch=function(url,options) {
     # More than one desktop list page, then recover the previous list position.
     for index in range(22):
         cli('alice', 'create-channel', 'Extra channel ' + str(index))
+    if alice.js("return document.querySelector('.connection').textContent === 'Disconnected'"):
+        alice.click('Reconnect'); alice.has('Connected'); alice.click('Chat')
     alice.click('Refresh lists')
     alice.wait("!document.querySelector('button.refresh').disabled")
     first = alice.js("return Array.from(document.querySelectorAll('aside .list-item')).map(b=>b.textContent)")
@@ -104,4 +107,7 @@ window.fetch=function(url,options) {
     override.unlink()
     subprocess.check_call(['systemctl','daemon-reload'])
     subprocess.check_call(['systemctl','restart','commons-collaboration.service'])
+    time.sleep(.3)
+    if alice.js("return document.querySelector('.connection').textContent === 'Disconnected'"):
+        alice.click('Reconnect'); alice.has('Connected'); alice.click('Chat')
     print(f'Native navigation: {total} real messages, {len(calls)} calls to open latest, indexed tail lookup, read boundary, tab restore and configured cap passed', flush=True)

@@ -61,7 +61,7 @@ an isolated, seeded environment without modifying host users or services.
 - Notification preferences drive attention badges and generic in-app notices.
   Initial history does not trigger notices. Deduplication is bounded to 1,000 IDs
   per client session; there is no durable notification inbox or system notification.
-- Sidebar and topic lists use bounded display pages of up to 20 entries, with
+- Sidebar and topic lists combine at most 20 server pages per display page, with
   Next, Previous and First paths. Back to topics restores the current list page.
   List back stacks retain at most 100 cursors; First is always available after that.
 - Chat opens a recent window; forum topics open at their beginning. Older/Newer
@@ -72,7 +72,23 @@ an isolated, seeded environment without modifying host users or services.
 - Tab restoration retains IDs and window boundaries in memory and reauthorizes
   before loading bodies. Switching communities hides the previous workspace while
   it refreshes the destination's authorization. Access loss clears saved locations.
-  Within-community draft preservation remains slice 021.
+  Drafts also survive authorized conversation/tab navigation in process memory.
+- New-message, edit and new-topic drafts remain separate. Each workspace permits
+  32 saved entries, 64 KiB serialized per entry and 256 KiB total. Exceeding a
+  limit blocks navigation with an explanation; no draft is silently evicted.
+  Inputs are bounded to 16,384 UTF-16 code units (topic titles: 200). Access loss,
+  disconnect, removal and process exit clear ordinary drafts; there is no disk
+  cache or promise to intercept native-window closing.
+- Ctrl+Enter submits; Enter inserts a newline and IME composition never submits.
+  Authorized composer reply previews are capped at 240 characters and add at most
+  two requests to the navigation budget. Timeline previews use only the current
+  authorized window; unavailable/hidden references never reuse cached bodies.
+- Unknown sends retain the original payload/key and block replacement by a new
+  attempt. Retrying does not submit or clear a newer draft. Rejected retries keep
+  the original record until confirmed or access is lost. Revision conflicts keep
+  edit text separate and offer confirmed reload/discard. Hide, draft discard and
+  connection removal explain their consequences and require confirmation.
+  See [the composing contract](../../.arf/COMPOSING.md).
 - Connection maintenance and per-device community labels live in **Community
   settings**. Labels have an 80-byte UTF-8 limit, are rendered as text and do not
   change pinned identity. Remembered labels live in private connection metadata;
