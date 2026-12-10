@@ -5,9 +5,18 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 
 [context]
 id = "021-composing"
-status = "in-progress"
+status = "complete"
 depends_on = ["020-daily-navigation"]
 branch = "feat/composing"
 spec = ".arf/UX.md"
 acceptance = ["Drafts are isolated by community/principal/conversation with explicit finite limits and visible discard or eviction behavior","New-message, edit and uncertain-send state cannot be confused or transferred to another scope","Reply previews are authorized, bounded and handle removed/inaccessible references without leaking content","Ctrl+Enter submits, Enter inserts a newline and IME composition never submits unexpectedly","Unknown outcomes retry the original payload/key; rejected edits and topic closure retain clear user choices","Hide and destructive draft discard explain consequences without promising unsupported undo"]
 validation = ["Native draft/navigation, reply, keyboard and IME checks","Real timeout/retry, revision conflict, access loss and removal tests plus screenshots"]
+
+implementation_commit = "9d2c79c"
+design = ".arf/COMPOSING.md"
+evidence = "Workspace tests and Documents D-Bus integration passed. Svelte check, 24 renderer tests, 3 desktop host tests, formatting and Clippy passed. Final local native NixOS qualification passed in 110.96 seconds: 100,008-message history regression; original-key retry after a real delayed database write while retaining a newer draft; separate new/edit/topic drafts; stale edit reload/discard; authorized reply previews and hidden references; actual WebDriver Enter/Ctrl+Enter and synthetic IME composition guards; confirmation focus; topic closure; membership-loss clearing; wide/narrow screenshots and no horizontal overflow. Final three-machine HTTPS/Secret Service qualification passed in 37.16 seconds, including community draft isolation, confirmed removal, keyring restart, saved-session recovery and remote revocation."
+validation_logs = ["/tmp/commons-021-qualification.log", "/tmp/commons-021-qualified.log", "/tmp/commons-021-acceptance.log"]
+vm_outputs = ["/nix/store/0brc7nl1pq4ijnrxl1c4flxnxqgbyhmy-vm-test-run-commons-desktop", "/nix/store/s3gyc7b6b94m646p0gnybawc1f7zr3y8-vm-test-run-commons-desktop-connections"]
+screenshots = ["result-desktop-test/screenshots/commons-screenshots/composer-edit-conflict.png", "result-desktop-test/screenshots/commons-screenshots/composer-reply-draft.png", "result-desktop-test/screenshots/commons-screenshots/composer-reply-narrow.png", "result-desktop-test/screenshots/commons-screenshots/composer-closed-topic.png"]
+qualification_notes = ["Review added forum-space reauthorization before restoring topic drafts, exclusive focused confirmations and one unresolved attempt across message/topic creation", "Updated the old closed-topic assertion to verify disabled Send with a retained composer; native navigation now follows channel pagination and explicitly reconnects after intentional fixture service restarts", "One remote run observed a GNOME Keyring crash while locked. The explicit fixture restart now handles an already-absent daemon and still verifies preserved credentials, removal and revocation. No runtime deadline or assertion was relaxed."]
+limitations = ["Drafts are process-local, capped and intentionally cleared on ordinary disconnect or access loss; only an unresolved original-key attempt survives transient outages", "One unresolved attempt per community blocks other new sends until confirmed; users can keep preparing separate drafts", "IME guards are exercised through synthetic composition events in the native webview, not every platform input method", "No promise to intercept native-window close; process-exit loss is stated in the UI", "GNOME Keyring daemon stability is an environment caveat; restart recovery is qualified, not a daemon fix", "Human usability trials and broader accessibility qualification remain 023; same-account recovery UX remains 022"]

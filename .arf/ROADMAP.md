@@ -1,11 +1,11 @@
 # Commons implementation roadmap
 
 The numbered tasks in specs/ are the machine-readable work items. The product
-contract is [SPEC.md](SPEC.md). Slices 000-020 are complete, including the guided network presentation, shareable demo assets, NixOS installation, account recovery inventory and first-run joining.
+contract is [SPEC.md](SPEC.md). Slices 000-021 are complete, including the guided network presentation, shareable demo assets, NixOS installation, account recovery inventory and first-run joining.
 Release tagging and publication are separate.
 
-The current milestone is [participant ease of use](UX.md). Slices 019-020 are complete;
-slices 021-023 are planned. Continue with 021; do not add more product features before reviewing
+The current milestone is [participant ease of use](UX.md). Slices 019-021 are complete;
+slices 022-023 are planned. Continue with 022; do not add more product features before reviewing
 the integrated journey. Human usability evidence is separate from automated tests.
 
 | ID | Slice | Dependencies | Result |
@@ -31,7 +31,7 @@ the integrated journey. Human usability evidence is separate from automated test
 | 018 | Account inventory | 017 | Complete: bounded root-only member/session discovery for pairing and revocation |
 | 019 | First run and joining | 018 | Complete: welcome/returning states, private invitation handoff, explicit credential choices and optional profile setup |
 | 020 | Daily navigation | 019 | Complete: community settings/labels, bounded recent/history windows, authorized location restoration and list return paths |
-| 021 | Composing | 020 | Planned: bounded in-memory drafts, contextual replies, explicit send outcomes and safe actions |
+| 021 | Composing | 020 | Complete: bounded in-memory drafts, contextual replies, explicit send outcomes and safe actions |
 | 022 | Recovery | 021 | Planned: actionable failures, same-account reauthentication and connection/settings clarity |
 | 023 | Usability qualification | 022 | Planned: integrated native/accessibility checks and recorded first-time participant trials |
 
