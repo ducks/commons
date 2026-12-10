@@ -55,3 +55,5 @@ fieldset { border:1px solid var(--line); border-radius:6px; margin-top:12px; } .
 .communities button { max-width:100%; overflow-wrap:anywhere; }
 .communities small { font-size:.65rem; }
 .community-shell .toolbar { flex-wrap:wrap; }
+.reply-preview, .message-content > small, .banner p { overflow-wrap:anywhere; }
+.banner > div { min-width:0; }

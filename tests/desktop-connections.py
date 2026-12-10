@@ -28,11 +28,15 @@ def lock_keyring():
 
 def unlock_keyring():
     owner = session_command('gdbus', 'call', '--session', '--dest', 'org.freedesktop.DBus', '--object-path', '/org/freedesktop/DBus', '--method', 'org.freedesktop.DBus.GetConnectionUnixProcessID', 'org.freedesktop.secrets')
-    assert owner.returncode == 0, owner.stderr
-    pid = int(re.search(r'uint32 (\d+)', owner.stdout).group(1))
-    os.kill(pid, signal.SIGTERM)
+    if owner.returncode == 0:
+        pid = int(re.search(r'uint32 (\d+)', owner.stdout).group(1))
+        os.kill(pid, signal.SIGTERM)
+    else:
+        # The fixture daemon can already have exited while its collection was locked.
+        assert 'org.freedesktop.DBus.Error.NameHasNoOwner' in owner.stderr, owner.stderr
     for attempt in range(100):
         owner = session_command('gdbus', 'call', '--session', '--dest', 'org.freedesktop.DBus', '--object-path', '/org/freedesktop/DBus', '--method', 'org.freedesktop.DBus.NameHasOwner', 'org.freedesktop.secrets')
+        assert owner.returncode == 0, owner.stderr
         if 'false' in owner.stdout: break
         time.sleep(.05)
     else: raise AssertionError('fixture keyring did not stop')
@@ -191,6 +195,8 @@ app.click('Alpha workshop')
 lock_keyring()
 app.click('Community settings')
 app.click('Remove community')
+app.has('discard all its unsent drafts')
+app.click('Confirm removal')
 app.has('Retry removal')
 assert next(c for c in app.manage('list')['data'] if c['id'] == ids['alpha'])['removing']
 assert not app.operation(ids['alpha'], 'settings')['ok']

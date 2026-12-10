@@ -34,6 +34,7 @@ in pkgs.testers.runNixOSTest {
     environment.systemPackages = with pkgs; [ python3 dbus glib xorg.xwininfo xdotool scrot desktop-file-utils ];
     environment.etc."desktop-native.py".source = ../tests/desktop-native.py;
     environment.etc."navigation-native.py".source = ../tests/navigation-native.py;
+    environment.etc."composing-native.py".source = ../tests/composing-native.py;
     fonts.packages = [ pkgs.noto-fonts ];
     virtualisation.memorySize = 6144;
     virtualisation.cores = 4;

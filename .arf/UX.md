@@ -1,6 +1,6 @@
 # Commons UX milestone: easy to join, easy to use, clear to recover
 
-Status: slices 019-020 implemented and qualified, 2026-12-07. Slices 021-023 remain
+Status: slices 019-021 implemented and qualified, 2026-12-10. Slices 022-023 remain
 planned. Acceptance evidence is in their numbered specs/ files; automated
 checks do not replace the participant study planned in 023.
 

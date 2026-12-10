@@ -1,6 +1,6 @@
 # Commons: collaboration on Linux
 
-Status: implementation plan, updated 2026-12-07.
+Status: implementation plan, updated 2026-12-10.
 Documents, collaboration identity/runtime, conversation metadata/access and
 shared messages, durable delivery, read state and CLI/API chat workflows are
 implemented, along with CLI/API forum workflows, profiles/settings and a native
@@ -23,10 +23,12 @@ bounded private invitation export/paste, credential choices and optional profile
 Slice 020 adds compact community settings, local labels, authorized location
 restoration and bounded recent/history message windows. Its query and request
 budgets are defined in [MESSAGE-WINDOWS.md](MESSAGE-WINDOWS.md).
-Slices 021-023 remain planned: composing, recovery and usability qualification
+Slice 021 implements bounded process-local drafts, separate edits, authorized
+reply previews, keyboard/IME guards and explicit pending-send outcomes. Limits
+and failure semantics are defined in [COMPOSING.md](COMPOSING.md). Ordinary
+drafts clear on disconnect, access loss, removal and process exit; nothing is
+stored on disk. Slices 022-023 remain planned: recovery and usability qualification
 take priority over new applications or infrastructure.
-The future draft policy is bounded process-local state, not persistent offline
-storage; access-loss clearing and credential isolation remain mandatory.
 
 ## 1. Product and first milestone
 

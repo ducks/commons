@@ -7,7 +7,7 @@ import './style.css';
 let connections = $state<ConnectionInfo[]>([]), selected = $state('');
 let ready = $state(false), local = $state(false);
 let invitationText = $state(''), pasted = $state(false), uncertain = $state(false);
-let switching = $state(false);
+let switching = $state(false), removingId = $state('');
 let connectionSettings = $state(false), label = $state('');
 let themes = $state<Record<string, string>>({}), identities = $state<Record<string, string>>({});
 const workspaces: Record<string, { activate: () => Promise<void> } | undefined> = {};
@@ -74,7 +74,7 @@ async function save(id: string) {
   finally { busy = false; }
 }
 async function remove(id: string) {
-  busy = true; error = ''; warning = '';
+  removingId = ''; busy = true; error = ''; warning = '';
   // Destroy this workspace immediately, including any private drafts and pending results.
   connections = connections.map(c => c.id === id ? { ...c, removing: true } : c);
   if (selected === id) { selected = ''; connectionSettings = false; }
@@ -168,9 +168,10 @@ onMount(() => { startup(); });
           <p>This name is only for this device. It does not change the community’s identity.</p>
           <button disabled={busy || connection.removing}>Save label</button>
         </form>
+        {#if removingId === connection.id}<div role="alert"><p>Remove this community and discard all its unsent drafts? This cannot be undone. Pending messages may already be saved on the server; removal does not cancel them.</p><button disabled={busy} onclick={() => remove(connection.id)}>Confirm removal</button><button disabled={busy} onclick={() => removingId = ''}>Keep community</button></div>{/if}
         <details><summary>Connection identity</summary><dl><dt>Node</dt><dd>{connection.node_id}</dd><dt>Community</dt><dd>{connection.community_id}</dd><dt>Account</dt><dd>{connection.principal_id}</dd></dl></details>
         <div class="toolbar"><button disabled={busy || connection.removing} onclick={() => save(connection.id)}>Save session</button>
-        <button disabled={busy} onclick={() => remove(connection.id)}>{connection.removing ? 'Retry removal' : 'Remove community'}</button>
+        <button disabled={busy} onclick={() => { if (connection.removing) remove(connection.id); else removingId = connection.id; }}>{connection.removing ? 'Retry removal' : 'Remove community'}</button>
         <button disabled={busy || connection.removing} onclick={() => select(selected)}>Back to community</button></div>
       </section>
     {/each}
