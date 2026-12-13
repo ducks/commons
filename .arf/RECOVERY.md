@@ -1,7 +1,7 @@
 # Recovery (022)
 
-022 is being qualified in two parts. This branch implements same-account device
-credential replacement. Distinct failure actions, Retry-After handling, supported
+022 is being qualified in two parts. Same-account device credential replacement
+is implemented and qualified in `d048e55`. Distinct failure actions, Retry-After handling, supported
 timezone selection and settings conflict/reload UX remain the next part; they are
 not yet complete.
 
@@ -42,3 +42,18 @@ The intended next part: profile/preferences are scoped to the selected community
 connection settings are device-local. Timezone suggestions will come from the authenticated service's
 supported options. Save failures will stay beside the affected form, and reload
 explicitly replaces unsaved edits.
+
+## Qualification and follow-up
+
+The native three-machine test uses real HTTPS services and Linux Secret Service.
+It checks successful replacement, wrong-account responses, authenticated staged
+recovery, missing staged credentials, old-session revocation/deletion, temporary
+storage, isolation and credential redaction. Restart scenarios construct the
+persisted interruption states using real credentials; this is not a power-loss
+simulation. Wide and 800x600 screenshots were inspected. See the task file for
+exact outputs and checks.
+
+Continue on a new branch from main with actionable failures, cooldowns and
+settings recovery. Put recovery feedback near its controls and restore focus:
+global banners can be above the viewport after keyboard confirmation. The whole
+022 acceptance list is not yet complete.

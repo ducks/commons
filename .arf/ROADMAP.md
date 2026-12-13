@@ -32,7 +32,7 @@ the integrated journey. Human usability evidence is separate from automated test
 | 019 | First run and joining | 018 | Complete: welcome/returning states, private invitation handoff, explicit credential choices and optional profile setup |
 | 020 | Daily navigation | 019 | Complete: community settings/labels, bounded recent/history windows, authorized location restoration and list return paths |
 | 021 | Composing | 020 | Complete: bounded in-memory drafts, contextual replies, explicit send outcomes and safe actions |
-| 022 | Recovery | 021 | In progress: same-account credential replacement first; actionable failures and settings clarity follow |
+| 022 | Recovery | 021 | In progress: same-account credential replacement qualified; actionable failures and settings clarity follow |
 | 023 | Usability qualification | 022 | Planned: integrated native/accessibility checks and recorded first-time participant trials |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
