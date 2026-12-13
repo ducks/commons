@@ -17,5 +17,5 @@ export const { request, page } = scopedClient('local');
 export function manage<T>(op: string, fields: Record<string, unknown> = {}): Promise<T> {
   return invoke<T>('connections', { command: { op, ...fields } });
 }
-export type ConnectionInfo = { id: string; origin: string; label: string; node_id: string; community_id: string; principal_id: string; remembered: boolean; storage_pending: boolean; removing: boolean };
+export type ConnectionInfo = { id: string; origin: string; label: string; node_id: string; community_id: string; principal_id: string; remembered: boolean; storage_pending: boolean; removing: boolean; credential_slot: string; replacement_pending: boolean; replacement_invite: string; replacement_slot: string; cleanup_slot: string; cleanup_revoked: boolean };
 export type Discovery = { node_id: string; community_id: string; protocol_version: number; capabilities: string[] };

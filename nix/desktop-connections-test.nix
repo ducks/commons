@@ -7,7 +7,7 @@ let
   # Disposable fixture keys only, never deployment credentials.
   certificates = pkgs.runCommand "commons-client-test-certificates" { nativeBuildInputs = [ pkgs.openssl ]; } ''
     mkdir -p $out
-    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ca-key.pem -out $out/ca.pem -subj /CN=CommonsFixtureCA -addext basicConstraints=critical,CA:TRUE
+    openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ca-key.pem -out $out/ca.pem -subj /CN=CommonsFixtureCA -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign
     openssl req -newkey rsa:2048 -nodes -keyout $out/key.pem -out server.csr -subj /CN=alpha
     printf 'basicConstraints=critical,CA:FALSE\nsubjectAltName=DNS:alpha,DNS:beta\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > server.ext
     openssl x509 -req -in server.csr -CA $out/ca.pem -CAkey ca-key.pem -CAcreateserial -out $out/cert.pem -days 3650 -extfile server.ext
@@ -66,7 +66,9 @@ in pkgs.testers.runNixOSTest {
       users.users.alice = { isNormalUser = true; uid = 1100; };
       environment.systemPackages = with pkgs; [ python3 dbus glib libsecret gnome-keyring xorg.xwininfo xdotool scrot ];
       environment.etc."native_desktop.py".source = ../tests/native_desktop.py;
+      environment.etc."native_keyring.py".source = ../tests/native_keyring.py;
       environment.etc."desktop-connections.py".source = ../tests/desktop-connections.py;
+      environment.etc."desktop-recovery.py".source = ../tests/desktop-recovery.py;
       fonts.packages = [ pkgs.noto-fonts ];
       systemd.services.desktop-alice = {
         wantedBy = [ "multi-user.target" ];
@@ -110,6 +112,22 @@ in pkgs.testers.runNixOSTest {
     client.wait_for_open_port(4445, timeout=60)
     client.succeed("printf %s " + shlex.quote(json.dumps(seed)) + " > /tmp/connections-seed.json")
     client.succeed("PYTHONPATH=/etc python3 /etc/desktop-connections.py", timeout=600)
+    records = json.loads(client.succeed("cat /home/alice/.config/org.commons.Desktop/connections.json"))
+    principal = records[0]["principal_id"]
+    recovery = {}
+    for name in ("replacement", "resume", "missing", "final", "temporary", "temporary_replacement"):
+      recovery[name] = json.loads(beta.succeed("commonsctl issue-invite --desktop-origin https://beta --target-principal " + shlex.quote(principal)))
+    for name in ("wrong", "wrong_resume"):
+      recovery[name] = json.loads(beta.succeed("commonsctl issue-invite --desktop-origin https://beta --scope " + seed["beta"]["channel"]["id"]))
+    recovery["control"] = json.loads(alpha.succeed("commonsctl issue-invite --desktop-origin https://alpha --scope " + seed["alpha"]["channel"]["id"]))
+    client.succeed("printf %s " + shlex.quote(json.dumps(recovery)) + " > /tmp/recovery-seed.json")
+    client.succeed("PYTHONPATH=/etc python3 /etc/desktop-recovery.py", timeout=600)
+    for name in ("wrong", "wrong_resume", "replacement", "resume", "missing", "final", "temporary", "temporary_replacement"):
+      status = json.loads(beta.succeed("commonsctl invite-status " + recovery[name]["invite_id"]))
+      assert status["consumed_principal"]
+      if not name.startswith("wrong"): assert status["consumed_principal"] == principal
+    query = "SELECT count(*) FROM remote_sessions WHERE NOT revoked"
+    assert beta.succeed("su -s /bin/sh commons-collaboration -c " + shlex.quote("psql -d commons-collaboration -At -c " + shlex.quote(query))).strip() == "0"
     client.copy_from_vm("/tmp/commons-screenshots", "screenshots")
     # Native removal revoked the device session and never allocated a server Unix account.
     for server in (alpha, beta):

@@ -5,9 +5,13 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 
 [context]
 id = "022-recovery"
-status = "planned"
+status = "in-progress"
 depends_on = ["021-composing"]
 branch = "feat/recovery"
 spec = ".arf/UX.md"
 acceptance = ["Outage, rate limit, locked keyring, expired/revoked credentials, identity mismatch and access loss have distinct actionable states","Pairing replacement verifies pinned node/community and returned principal before installing the credential","Interrupted enrollment/keyring replacement and lost responses cannot silently change accounts or mix workspace state","Removal confirmation distinguishes local cleanup from confirmed remote revocation and supports incomplete-cleanup retry","Community profile/preferences and device connection settings are distinct; supported timezone selection and conflict recovery are understandable"]
 validation = ["Real service and keyring fault/restart tests with credential redaction checks","Native keyboard recovery, identity mismatch and cross-community isolation scenarios with screenshots"]
+
+design = ".arf/RECOVERY.md"
+completed_parts = []
+remaining = ["Qualify same-account credential replacement and interruption recovery", "Distinct actionable failure states and Retry-After cooldown", "Supported timezone selection and settings conflict/reload UX", "Integrated keyboard and cross-community recovery qualification"]
