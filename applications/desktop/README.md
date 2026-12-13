@@ -189,6 +189,22 @@ can be recovered. If saving fails after enrollment, keep the window open and
 retry **Save session**, or remove the connection. Lost enrollment responses need
 administrator invite-status/pairing recovery; do not blindly redeem again.
 
+To recover an expired or revoked session, open **Community settings**, ask the
+administrator for a pairing invitation for the displayed account ID, and choose
+**Replace device session**. Finish **Save session** first if the original save is
+incomplete. Confirming discards that community's unsent drafts and
+pending retries. The host checks the saved origin, node, community and account;
+an invitation for a different account is rejected and its session revocation is
+attempted. Other communities stay independent.
+
+Interrupted pairing pauses the workspace across restart. **Resume saved pairing**
+verifies a staged credential before installing it. If the credential was lost,
+**Clear interrupted pairing** leaves the workspace paused and explains the need
+for administrator inspection/revocation and a new invitation. The last attempted
+invitation is not retried. Session-only replacements stay session-only.
+**Finish cleanup** retries revoking and deleting the previous saved session after
+a successful replacement. Never treat an uncertain response as confirmed removal.
+
 Each connection has a separate workspace keyed by node/community/principal.
 Switching preserves its in-memory drafts and retry keys, while background polling
 keeps other connected communities current. Inactive workspaces stop refreshing

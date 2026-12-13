@@ -5,9 +5,22 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 
 [context]
 id = "022-recovery"
-status = "planned"
+status = "in-progress"
 depends_on = ["021-composing"]
 branch = "feat/recovery"
 spec = ".arf/UX.md"
 acceptance = ["Outage, rate limit, locked keyring, expired/revoked credentials, identity mismatch and access loss have distinct actionable states","Pairing replacement verifies pinned node/community and returned principal before installing the credential","Interrupted enrollment/keyring replacement and lost responses cannot silently change accounts or mix workspace state","Removal confirmation distinguishes local cleanup from confirmed remote revocation and supports incomplete-cleanup retry","Community profile/preferences and device connection settings are distinct; supported timezone selection and conflict recovery are understandable"]
 validation = ["Real service and keyring fault/restart tests with credential redaction checks","Native keyboard recovery, identity mismatch and cross-community isolation scenarios with screenshots"]
+
+design = ".arf/RECOVERY.md"
+completed_parts = ["Same-account credential replacement, staged recovery, old-session cleanup and session-only preservation"]
+remaining = ["Distinct actionable failure states and Retry-After cooldown", "Supported timezone selection and settings conflict/reload UX", "Integrated keyboard and cross-community recovery qualification"]
+
+implementation_commit = "d048e55"
+next_branch = "feat/recovery-guidance"
+evidence = "Same-account recovery part qualified: 24 renderer tests, 4 desktop host tests, workspace tests, Documents D-Bus integration and lint passed. The three-machine native HTTPS/Secret Service suite passed in 47.55 seconds: wrong node/account rejection, retained drafts on cancellation, keyboard confirmation, same-account activation, old-session invalidation, paused recovery across restart, matching/wrong/missing staged credentials, confirmed cleanup after deletion, incomplete original-save guard, locked keyring, session-only replacement, cross-community isolation and metadata/browser-storage/service-journal credential checks. The local native regression passed in 80.22 seconds, including existing navigation/composing coverage. Both Nix outputs were reconfirmed from cache with exit 0."
+validation_logs = ["/tmp/commons-022-check.log", "/tmp/commons-022-host-final.log", "/tmp/commons-022-workspace.log", "/tmp/commons-022-verified.log", "/tmp/commons-022-confirmed.log"]
+vm_outputs = ["/nix/store/n34p2h5hp6knh6aaahisf9r8dv3kfz9a-vm-test-run-commons-desktop-connections", "/nix/store/bqj3chlaa51nhxbwxdz4ys2fx12gal8m-vm-test-run-commons-desktop"]
+screenshots = ["result-desktop-connections-test/screenshots/commons-screenshots/recovery-pending-narrow.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-same-account.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-cleanup-complete.png"]
+qualification_notes = ["Fixed fixture reuse of an already-consumed control invitation and waited for the visible composer after asynchronous navigation", "The test CA now includes keyCertSign/cRLSign for Python strict certificate verification", "Observed a GNOME Keyring startup crash; the fixture now waits for the unlocked collection after restarting it", "The final test command was interrupted after both successful results were emitted; a cached rerun confirmed both derivations and exit 0"]
+limitations = ["022 remains in progress: distinct failure guidance, Retry-After handling and supported timezone/settings conflict UX are not implemented", "Crash-boundary tests construct persisted states using real server sessions and keyring entries; they do not simulate power loss", "Recovery banners may be above the viewport after keyboard confirmation; contextual feedback/focus placement belongs in the next recovery part", "GNOME Keyring daemon stability remains an environment qualification caveat", "Full accessibility and human usability qualification remain 023"]

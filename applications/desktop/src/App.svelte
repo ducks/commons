@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onMount } from 'svelte';
+import { onMount, tick } from 'svelte';
 import Workspace from './Workspace.svelte';
 import { scopedClient, manage, type ConnectionInfo, type Discovery } from './api';
 import type { Settings, Failure } from './types';
@@ -9,6 +9,7 @@ let ready = $state(false), local = $state(false);
 let invitationText = $state(''), pasted = $state(false), uncertain = $state(false);
 let switching = $state(false), removingId = $state('');
 let connectionSettings = $state(false), label = $state('');
+let pairingText = $state(''), pairingConfirm = $state(false), discardPairingConfirm = $state(false);
 let themes = $state<Record<string, string>>({}), identities = $state<Record<string, string>>({});
 const workspaces: Record<string, { activate: () => Promise<void> } | undefined> = {};
 let selectionEpoch = 0;
@@ -28,6 +29,7 @@ async function startup() {
     ]);
     connections = records; local = usable;
     selected = previous === 'local' && local ? 'local' : records.find(c => c.id === previous && !c.removing)?.id || records.find(c => !c.removing)?.id || (local ? 'local' : '');
+  connectionSettings = !!records.find(c => c.id === selected)?.replacement_pending;
   } catch (cause) { report(cause); }
   finally { ready = true; }
 }
@@ -73,6 +75,22 @@ async function save(id: string) {
   try { await manage('save', { id }); await load(); } catch (cause) { report(cause); }
   finally { busy = false; }
 }
+async function recover(id: string, op: 'replace' | 'resume_replacement' | 'discard_replacement' | 'cleanup') {
+  if (busy) return;
+  busy = true; error = ''; warning = ''; pairingConfirm = false; discardPairingConfirm = false;
+  const text = pairingText; pairingText = '';
+  if (op !== 'cleanup') {
+    // Unmount before asking the host to replace credentials, including failed attempts.
+    connections = connections.map(c => c.id === id ? { ...c, replacement_pending: true } : c);
+    clients.delete(id); delete statuses[id]; delete identities[id]; delete themes[id];
+    await tick();
+  }
+  try {
+    const result = await manage<{ warning?: string }>(op, { id, ...(op === 'replace' ? { text, device_label: device.trim() } : {}) });
+    warning = result.warning || '';
+  } catch (cause) { report(cause); }
+  finally { try { await load(); } catch (cause) { report(cause); } busy = false; }
+}
 async function remove(id: string) {
   removingId = ''; busy = true; error = ''; warning = '';
   // Destroy this workspace immediately, including any private drafts and pending results.
@@ -91,7 +109,8 @@ async function select(id: string) {
   try {
     await workspaces[id]?.activate();
     if (epoch !== selectionEpoch) return;
-    selected = id; open = false; profileId = ''; connectionSettings = !!connections.find(c => c.id === id)?.removing;
+    selected = id; open = false; profileId = ''; connectionSettings = connections.some(c => c.id === id && (c.removing || c.replacement_pending));
+    pairingText = ''; pairingConfirm = false; discardPairingConfirm = false;
     label = connections.find(c => c.id === id)?.label || '';
     if (statuses[id]) statuses[id].activity = false;
     await manage('selection', { id });
@@ -112,7 +131,7 @@ onMount(() => { startup(); });
     {#each connections as connection (connection.id)}
       <button disabled={busy} title={connection.origin} aria-current={selected === connection.id ? 'page' : undefined} onclick={() => select(connection.id)}>
         {connection.label || connection.origin.replace('https://', '')}
-        <small>{connection.removing ? 'Removal pending' : statuses[connection.id]?.online ? 'Connected' : 'Disconnected'}{statuses[connection.id]?.activity ? ' · New activity' : ''}</small>
+        <small>{connection.removing ? 'Removal pending' : connection.replacement_pending ? 'Pairing incomplete' : statuses[connection.id]?.online ? 'Connected' : 'Disconnected'}{statuses[connection.id]?.activity ? ' · New activity' : ''}</small>
       </button>
     {/each}
     <button disabled={!ready || busy} onclick={() => { if (open) { select(selected); return; } open = true; connectionSettings = false; invite = ''; invitationText = ''; discovery = undefined; error = ''; profileId = ''; }}>Add community</button>
@@ -160,7 +179,7 @@ onMount(() => { startup(); });
   {#if connectionSettings}
     {#each connections.filter(c => c.id === selected) as connection (connection.id)}
       <section class="connection-panel" aria-label="Community settings">
-        <h1>Community settings</h1><p>{connection.origin}</p>
+        <h1>Community settings</h1><p>Connection settings for this device. Your profile and preferences live in the community’s Settings.</p><p>{connection.origin}</p>
         {#if identities[connection.id]}<p>Signed in as <strong>{identities[connection.id]}</strong></p>{/if}
         <p>{connection.storage_pending ? 'Saving session incomplete' : connection.remembered ? 'Saved in Linux keyring' : 'Session-only'}</p>
         <form onsubmit={event => { event.preventDefault(); rename(connection.id); }}>
@@ -168,11 +187,35 @@ onMount(() => { startup(); });
           <p>This name is only for this device. It does not change the community’s identity.</p>
           <button disabled={busy || connection.removing}>Save label</button>
         </form>
+        {#if !connection.removing}
+          <section aria-label="Account recovery"><h2>Recover this account</h2>
+            <p>Ask the administrator for a pairing invitation for account <code>{connection.principal_id}</code>. An invitation for a new account cannot replace this session.</p>
+            {#if connection.cleanup_slot}
+              <p>The replacement is active. Previous-session cleanup is incomplete.</p><button disabled={busy} onclick={() => recover(connection.id, 'cleanup')}>Finish cleanup</button>
+            {:else}
+              {#if connection.replacement_pending}
+                <p role="status">Pairing is incomplete. This workspace is paused. Ask the administrator to check the attempted invitation before issuing another one.</p>
+                {#if connection.replacement_slot}<button disabled={busy} onclick={() => recover(connection.id, 'resume_replacement')}>Resume saved pairing</button>{/if}
+                <button disabled={busy} onclick={() => discardPairingConfirm = true}>Clear interrupted pairing</button>
+                {#if discardPairingConfirm}<div role="alert"><p>Clear the staged credential? Any session whose credential was lost needs administrator revocation. Your workspace will remain paused until a new pairing succeeds.</p><button disabled={busy} onclick={() => recover(connection.id, 'discard_replacement')}>Confirm clear pairing</button><button disabled={busy} onclick={() => discardPairingConfirm = false}>Keep pairing</button></div>{/if}
+              {/if}
+              {#if !connection.replacement_slot}
+                <form onsubmit={event => { event.preventDefault(); pairingConfirm = true; }}>
+                  <label>Pairing invitation<textarea bind:value={pairingText} disabled={busy} required maxlength="4096" autocomplete="off" spellcheck="false"></textarea></label>
+                  <label>Replacement device name<input bind:value={device} disabled={busy} required maxlength="100" /></label>
+                  <p>{connection.remembered || connection.storage_pending ? 'The replacement will be saved in your Linux keyring.' : 'Session-only: the replacement will be forgotten when Commons closes.'}</p>
+                  <button disabled={busy}>Replace device session</button>
+                </form>
+                {#if pairingConfirm}<div role="alert"><p>Replace this device session and discard this community’s unsent drafts? Pending sends may already be saved. The saved community and account must match.</p><button disabled={busy} onclick={() => recover(connection.id, 'replace')}>Confirm replacement</button><button disabled={busy} onclick={() => pairingConfirm = false}>Keep current session</button></div>{/if}
+              {/if}
+            {/if}
+          </section>
+        {/if}
         {#if removingId === connection.id}<div role="alert"><p>Remove this community and discard all its unsent drafts? This cannot be undone. Pending messages may already be saved on the server; removal does not cancel them.</p><button disabled={busy} onclick={() => remove(connection.id)}>Confirm removal</button><button disabled={busy} onclick={() => removingId = ''}>Keep community</button></div>{/if}
         <details><summary>Connection identity</summary><dl><dt>Node</dt><dd>{connection.node_id}</dd><dt>Community</dt><dd>{connection.community_id}</dd><dt>Account</dt><dd>{connection.principal_id}</dd></dl></details>
-        <div class="toolbar"><button disabled={busy || connection.removing} onclick={() => save(connection.id)}>Save session</button>
+        <div class="toolbar"><button disabled={busy || connection.removing || connection.replacement_pending} onclick={() => save(connection.id)}>Save session</button>
         <button disabled={busy} onclick={() => { if (connection.removing) remove(connection.id); else removingId = connection.id; }}>{connection.removing ? 'Retry removal' : 'Remove community'}</button>
-        <button disabled={busy || connection.removing} onclick={() => select(selected)}>Back to community</button></div>
+        <button disabled={busy || connection.removing || connection.replacement_pending} onclick={() => select(selected)}>Back to community</button></div>
       </section>
     {/each}
   {/if}
@@ -186,7 +229,7 @@ onMount(() => { startup(); });
     </section>
   {/if}
   {#if ready && local}<div hidden={selected !== 'local' || open || !!profileId || connectionSettings || switching}><Workspace bind:this={workspaces['local']} ontheme={theme => themes['local'] = theme} onidentity={name => identities['local'] = name} client={client('local')} active={selected === 'local' && !open && !connectionSettings && !profileId && !switching} onstatus={(online, notice) => status('local', online, notice)} /></div>{/if}
-  {#each connections.filter(c => !c.removing) as connection (connection.id)}
+  {#each connections.filter(c => !c.removing && !c.replacement_pending) as connection (connection.id)}
     <div hidden={selected !== connection.id || open || !!profileId || connectionSettings || switching}><Workspace bind:this={workspaces[connection.id]} ontheme={theme => themes[connection.id] = theme} onidentity={name => identities[connection.id] = name} scope={connection.id} client={client(connection.id)} remote active={selected === connection.id && !open && !profileId && !connectionSettings && !switching} onstatus={(online, notice) => status(connection.id, online, notice)} /></div>
   {/each}
 </div>

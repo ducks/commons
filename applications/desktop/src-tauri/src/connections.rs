@@ -63,6 +63,18 @@ pub struct ConnectionInfo {
     #[serde(default)]
     pub storage_pending: bool,
     pub removing: bool,
+    #[serde(default)]
+    pub credential_slot: String,
+    #[serde(default)]
+    pub replacement_pending: bool,
+    #[serde(default)]
+    pub replacement_invite: String,
+    #[serde(default)]
+    pub replacement_slot: String,
+    #[serde(default)]
+    pub cleanup_slot: String,
+    #[serde(default)]
+    pub cleanup_revoked: bool,
 }
 #[derive(Serialize)]
 pub struct JoinResult {
@@ -93,6 +105,20 @@ pub enum Command {
         invite: String,
         device_label: String,
         remember: bool,
+    },
+    Replace {
+        id: String,
+        text: String,
+        device_label: String,
+    },
+    ResumeReplacement {
+        id: String,
+    },
+    DiscardReplacement {
+        id: String,
+    },
+    Cleanup {
+        id: String,
     },
     Save {
         id: String,
@@ -127,6 +153,30 @@ fn client() -> Result<Client, Failure> {
 }
 fn attributes(id: &str) -> HashMap<&str, &str> {
     HashMap::from([("application", "org.commons.Desktop"), ("connection", id)])
+}
+fn credential_key(info: &ConnectionInfo) -> &str {
+    if info.credential_slot.is_empty() {
+        &info.id
+    } else {
+        &info.credential_slot
+    }
+}
+fn valid_session_id(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(i, b)| {
+            if [8, 13, 18, 23].contains(&i) {
+                b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
+}
+fn valid_slot(id: &str, slot: &str) -> bool {
+    slot.is_empty()
+        || slot == id
+        || slot
+            .strip_prefix(&format!("{id}:"))
+            .is_some_and(valid_session_id)
 }
 async fn keyring(action: &str, id: &str, secret: Option<&str>) -> Result<Option<String>, Failure> {
     tokio::time::timeout(Duration::from_secs(10), async {
@@ -164,6 +214,9 @@ async fn keyring(action: &str, id: &str, secret: Option<&str>) -> Result<Option<
             }
             return Ok(None);
         }
+        if items.is_empty() && action == "optional" {
+            return Ok(None);
+        }
         if items.len() != 1 {
             return Err(storage());
         }
@@ -199,7 +252,21 @@ impl Connections {
                         "{}:{}:{}",
                         info.node_id, info.community_id, info.principal_id
                     )
-                || !(info.remembered || info.storage_pending)
+                || !valid_slot(&info.id, &info.credential_slot)
+                || !valid_slot(&info.id, &info.replacement_slot)
+                || !valid_slot(&info.id, &info.cleanup_slot)
+                || (!info.replacement_slot.is_empty()
+                    && (!info.replacement_pending
+                        || info.replacement_slot == credential_key(&info)))
+                || (!info.cleanup_slot.is_empty()
+                    && (info.cleanup_slot == credential_key(&info) || info.replacement_pending))
+                || (info.cleanup_revoked && info.cleanup_slot.is_empty())
+                || (!info.replacement_invite.is_empty()
+                    && !valid_session_id(&info.replacement_invite))
+                || !(info.remembered
+                    || info.storage_pending
+                    || info.replacement_pending
+                    || !info.cleanup_slot.is_empty())
             {
                 return Err(metadata());
             }
@@ -230,7 +297,12 @@ impl Connections {
         let entries = self.entries.lock().await;
         let infos: Vec<_> = entries
             .values()
-            .filter(|entry| entry.info.remembered || entry.info.storage_pending)
+            .filter(|entry| {
+                entry.info.remembered
+                    || entry.info.storage_pending
+                    || entry.info.replacement_pending
+                    || !entry.info.cleanup_slot.is_empty()
+            })
             .map(|entry| &entry.info)
             .collect();
         let bytes = serde_json::to_vec(&infos).map_err(|_| metadata())?;
@@ -335,7 +407,7 @@ impl Connections {
     async fn token(&self, remote: &Remote) -> Result<String, Failure> {
         let mut secret = remote.secret.lock().await;
         if secret.is_none() && (remote.info.remembered || remote.info.storage_pending) {
-            *secret = keyring("load", &remote.info.id, None).await?;
+            *secret = keyring("load", credential_key(&remote.info), None).await?;
         }
         secret.clone().ok_or_else(|| fail("Unauthenticated", "This session is no longer available. Ask an administrator for a new pairing invitation."))
     }
@@ -343,6 +415,12 @@ impl Connections {
         let remote = self.remote(id).await?;
         if remote.removed.load(Ordering::SeqCst) {
             return Err(fail("Unauthenticated", "Connection removal is pending."));
+        }
+        if remote.info.replacement_pending {
+            return Err(fail(
+                "ReplacementPending",
+                "Credential replacement needs attention in Community settings.",
+            ));
         }
         let node = self.verify(&remote.info).await?;
         if matches!(&request, Request::MessageWindow { .. })
@@ -403,6 +481,12 @@ impl Connections {
                 "Finish removing this connection first.",
             ));
         }
+        if remote.info.replacement_pending {
+            return Err(fail(
+                "ReplacementPending",
+                "Finish credential replacement first.",
+            ));
+        }
         let secret = self.token(&remote).await?;
         let mut info = remote.info.clone();
         info.storage_pending = true;
@@ -416,7 +500,7 @@ impl Connections {
             }),
         );
         self.persist().await?;
-        keyring("save", id, Some(&secret)).await?;
+        keyring("save", credential_key(&info), Some(&secret)).await?;
         info.storage_pending = false;
         info.remembered = true;
         self.entries.lock().await.insert(
@@ -428,6 +512,263 @@ impl Connections {
             }),
         );
         self.persist().await
+    }
+    async fn publish(&self, info: ConnectionInfo, secret: Option<String>) -> Result<(), Failure> {
+        let mut entries = self.entries.lock().await;
+        let old = entries.get(&info.id).cloned().ok_or_else(metadata)?;
+        // Stop old in-flight responses before persisting intent. A failed write stays
+        // blocked in this process because rename may have succeeded before fsync failed.
+        old.removed.store(true, Ordering::SeqCst);
+        let infos: Vec<_> = entries
+            .values()
+            .map(|entry| {
+                if entry.info.id == info.id {
+                    &info
+                } else {
+                    &entry.info
+                }
+            })
+            .filter(|info| {
+                info.remembered
+                    || info.storage_pending
+                    || info.replacement_pending
+                    || !info.cleanup_slot.is_empty()
+            })
+            .collect();
+        write_private(
+            &self.path,
+            &serde_json::to_vec(&infos).map_err(|_| metadata())?,
+        )?;
+        entries.insert(
+            info.id.clone(),
+            Arc::new(Remote {
+                info,
+                secret: Mutex::new(secret),
+                removed: Arc::new(AtomicBool::new(false)),
+            }),
+        );
+        Ok(())
+    }
+    async fn revoke(&self, info: &ConnectionInfo, secret: &str) -> bool {
+        if self.verify(info).await.is_err() {
+            return false;
+        }
+        match self
+            .exchange(
+                &info.origin,
+                Method::DELETE,
+                "/v1/session",
+                Some(secret),
+                None,
+            )
+            .await
+        {
+            Ok(_) => true,
+            Err(error) => error.code == "Unauthenticated",
+        }
+    }
+    async fn cleanup(&self, id: &str) -> Result<(), Failure> {
+        let remote = self.remote(id).await?;
+        let mut info = remote.info.clone();
+        if info.cleanup_slot.is_empty() {
+            return Ok(());
+        }
+        if !info.cleanup_revoked {
+            let old = keyring("load", &info.cleanup_slot, None).await?;
+            if !self
+                .revoke(&info, old.as_deref().ok_or_else(storage)?)
+                .await
+            {
+                return Err(fail(
+                    "CleanupPending",
+                    "The replacement works, but revocation of the previous device session is unconfirmed. Retry cleanup when the community is available.",
+                ));
+            }
+            // Persist confirmation before deletion, so a crash after deletion is resumable.
+            info.cleanup_revoked = true;
+            self.publish(info.clone(), remote.secret.lock().await.clone())
+                .await?;
+        }
+        keyring("delete", &info.cleanup_slot, None).await?;
+        info.cleanup_slot.clear();
+        info.cleanup_revoked = false;
+        self.publish(info, remote.secret.lock().await.clone()).await
+    }
+    async fn discard_replacement(&self, id: &str) -> Result<Value, Failure> {
+        let remote = self.remote(id).await?;
+        let mut info = remote.info.clone();
+        if info.removing || !info.replacement_pending {
+            return Err(fail("Conflict", "No interrupted pairing to discard."));
+        }
+        if !info.replacement_slot.is_empty() {
+            if info.remembered || info.storage_pending {
+                // Missing credentials require operator inspection; never claim
+                // that a remote session with a lost credential was revoked.
+                if let Some(secret) = keyring("optional", &info.replacement_slot, None).await?
+                    && !self.revoke(&info, &secret).await
+                {
+                    return Err(fail(
+                        "CleanupPending",
+                        "Staged-session revocation is unconfirmed. Retry when the community is available.",
+                    ));
+                }
+                keyring("delete", &info.replacement_slot, None).await?;
+            }
+            info.replacement_slot.clear();
+        }
+        self.publish(info.clone(), remote.secret.lock().await.clone())
+            .await?;
+        serde_json::to_value(JoinResult { connection: info, warning: "Interrupted pairing cleared locally. Ask the administrator to inspect that invitation and revoke any orphaned session before issuing a new pairing invitation. The saved workspace remains blocked until pairing finishes.".into() }).map_err(|_| metadata())
+    }
+    async fn replace(&self, id: &str, text: &str, device_label: String) -> Result<Value, Failure> {
+        let remote = self.remote(id).await?;
+        if remote.info.storage_pending {
+            return Err(fail(
+                "Conflict",
+                "Finish saving this device session before pairing again. Unlock your keyring and use Save session.",
+            ));
+        }
+        if remote.info.removing || !remote.info.cleanup_slot.is_empty() {
+            return Err(fail(
+                "Conflict",
+                "Finish removal or previous-session cleanup before pairing again.",
+            ));
+        }
+        let invitation = PrivateInvitation::parse(text).map_err(|e| fail("InvalidInput", e))?;
+        if invitation.origin != remote.info.origin
+            || invitation.node_id != remote.info.node_id
+            || invitation.community_id != remote.info.community_id
+        {
+            return Err(identity());
+        }
+        if remote.info.replacement_invite == invitation.invite_id {
+            return Err(fail(
+                "EnrollmentUncertain",
+                "This invitation was already attempted. Ask the administrator to inspect it and issue a new pairing invitation.",
+            ));
+        }
+        self.verify(&remote.info).await?;
+        let remember = remote.info.remembered || remote.info.storage_pending;
+        if remember {
+            keyring("check", "", None).await?;
+        }
+        if !remote.info.replacement_slot.is_empty() {
+            return Err(fail(
+                "ReplacementPending",
+                "Resume the staged replacement before requesting another invitation.",
+            ));
+        }
+        let mut info = remote.info.clone();
+        info.replacement_pending = true;
+        info.replacement_invite = invitation.invite_id;
+        self.publish(info.clone(), remote.secret.lock().await.clone())
+            .await?;
+        let body = serde_json::to_value(Enrollment {
+            node_id: info.node_id.clone(),
+            community_id: info.community_id.clone(),
+            secret: invitation.secret,
+            device_label,
+        })
+        .map_err(|_| metadata())?;
+        let response = self.exchange(&info.origin, Method::POST, "/v1/enroll", None, Some(body)).await
+            .map_err(|_| fail("EnrollmentUncertain", "Pairing was not confirmed. Ask the administrator to inspect the invitation before supplying a new one. This invitation will not be retried automatically."))?;
+        let session: DeviceSession = serde_json::from_value(response).map_err(|_| fail("EnrollmentUncertain", "Pairing returned an invalid response. Ask the administrator to inspect its status."))?;
+        if session.principal_id != info.principal_id {
+            let revoked = self.revoke(&info, &session.secret).await;
+            return Err(fail(
+                "AccountMismatch",
+                if revoked {
+                    "This invitation paired a different account. Its session was revoked and was not installed. Request a pairing invitation for the saved account."
+                } else {
+                    "This invitation paired a different account. It was not installed; revocation is unconfirmed. Ask the administrator to revoke that session and pair the saved account."
+                },
+            ));
+        }
+        let slot = format!("{}:{}", id, session.session_id);
+        if !valid_slot(id, &slot) || slot == credential_key(&info) {
+            let _ = self.revoke(&info, &session.secret).await;
+            return Err(fail(
+                "EnrollmentUncertain",
+                "Invalid replacement session identity. Ask the administrator to inspect pairing and revocation status.",
+            ));
+        }
+        info.replacement_slot = slot;
+        self.publish(info.clone(), remote.secret.lock().await.clone())
+            .await?;
+        if remember {
+            keyring("save", &info.replacement_slot, Some(&session.secret)).await?;
+        }
+        self.install_replacement(info, session.secret, remote.secret.lock().await.clone())
+            .await
+    }
+    async fn resume_replacement(&self, id: &str) -> Result<Value, Failure> {
+        let remote = self.remote(id).await?;
+        let info = remote.info.clone();
+        if info.removing || !info.replacement_pending || info.replacement_slot.is_empty() {
+            return Err(fail(
+                "EnrollmentUncertain",
+                "No staged credential can be resumed. Ask the administrator to inspect the invitation and issue a new pairing invitation.",
+            ));
+        }
+        let secret = keyring("optional", &info.replacement_slot, None).await?.ok_or_else(|| fail("EnrollmentUncertain", "The staged credential is missing. Clear interrupted pairing and ask the administrator to inspect its status before issuing a new invitation."))?;
+        self.verify(&info).await?;
+        let response = self
+            .exchange(
+                &info.origin,
+                Method::POST,
+                "/v1/operations",
+                Some(&secret),
+                Some(serde_json::json!({"op":"settings"})),
+            )
+            .await?;
+        if response["op"] != "settings"
+            || response["result"]["profile"]["principal_id"] != info.principal_id
+        {
+            return Err(fail(
+                "AccountMismatch",
+                "Staged credential does not identify the saved account. It was not installed.",
+            ));
+        }
+        self.install_replacement(info, secret, None).await
+    }
+    async fn install_replacement(
+        &self,
+        mut info: ConnectionInfo,
+        secret: String,
+        old_secret: Option<String>,
+    ) -> Result<Value, Failure> {
+        let remembered = info.remembered || info.storage_pending;
+        if remembered {
+            info.cleanup_slot = credential_key(&info).to_owned();
+        }
+        info.credential_slot = info.replacement_slot.clone();
+        info.replacement_slot.clear();
+        info.replacement_pending = false;
+        info.storage_pending = false;
+        info.remembered = remembered;
+        let id = info.id.clone();
+        self.publish(info.clone(), Some(secret)).await?;
+        let warning = if remembered {
+            match self.cleanup(&id).await {
+                Ok(()) => "",
+                Err(_) => {
+                    "Replacement activated. Previous-session cleanup is incomplete; use Finish cleanup in Community settings."
+                }
+            }
+        } else if let Some(old) = old_secret {
+            if self.revoke(&info, &old).await {
+                ""
+            } else {
+                "Replacement activated for this process only. Previous-session revocation is unconfirmed; ask the administrator to revoke the old device."
+            }
+        } else {
+            "Replacement activated for this process only. Ask the administrator to revoke the previous device if it remains active."
+        };
+        serde_json::to_value(JoinResult {
+            connection: self.remote(&id).await?.info.clone(),
+            warning: warning.into(),
+        })
+        .map_err(|_| metadata())
     }
     pub async fn command(&self, command: Command) -> Result<Value, Failure> {
         // Management changes serialize, while independent communities keep serving requests.
@@ -566,6 +907,12 @@ impl Connections {
                     remembered: false,
                     storage_pending: false,
                     removing: false,
+                    credential_slot: String::new(),
+                    replacement_pending: false,
+                    replacement_invite: String::new(),
+                    replacement_slot: String::new(),
+                    cleanup_slot: String::new(),
+                    cleanup_revoked: false,
                 };
                 self.entries.lock().await.insert(
                     id.clone(),
@@ -587,6 +934,17 @@ impl Connections {
                 })
                 .map_err(|_| metadata())
             }
+            Command::Replace {
+                id,
+                text,
+                device_label,
+            } => self.replace(&id, &text, device_label).await,
+            Command::ResumeReplacement { id } => self.resume_replacement(&id).await,
+            Command::DiscardReplacement { id } => self.discard_replacement(&id).await,
+            Command::Cleanup { id } => {
+                self.cleanup(&id).await?;
+                serde_json::to_value(self.remote(&id).await?.info.clone()).map_err(|_| metadata())
+            }
             Command::Save { id } => {
                 self.save(&id).await?;
                 serde_json::to_value(self.remote(&id).await?.info.clone()).map_err(|_| metadata())
@@ -605,22 +963,31 @@ impl Connections {
                 self.entries.lock().await.insert(id.clone(), pending);
                 self.persist().await?;
                 let revoked = if let Ok(token) = token {
-                    self.verify(&remote.info).await.is_ok()
-                        && self
-                            .exchange(
-                                &remote.info.origin,
-                                Method::DELETE,
-                                "/v1/session",
-                                Some(&token),
-                                None,
-                            )
-                            .await
-                            .is_ok()
+                    self.revoke(&remote.info, &token).await
                 } else {
                     false
                 };
+                let mut revoked = revoked
+                    && !(remote.info.replacement_pending
+                        && remote.info.replacement_slot.is_empty());
+                for slot in [&remote.info.replacement_slot, &remote.info.cleanup_slot] {
+                    if !slot.is_empty() {
+                        if !(remote.info.remembered || remote.info.storage_pending) {
+                            revoked = false;
+                            continue;
+                        }
+                        if slot == &remote.info.cleanup_slot && remote.info.cleanup_revoked {
+                            // Confirmation was persisted before an interrupted deletion.
+                        } else if let Ok(Some(token)) = keyring("load", slot, None).await {
+                            revoked &= self.revoke(&remote.info, &token).await;
+                        } else {
+                            revoked = false;
+                        }
+                        keyring("delete", slot, None).await?;
+                    }
+                }
                 if remote.info.remembered || remote.info.storage_pending {
-                    keyring("delete", &id, None).await?;
+                    keyring("delete", credential_key(&remote.info), None).await?;
                 }
                 self.entries.lock().await.remove(&id);
                 self.persist().await?;
@@ -701,6 +1068,12 @@ mod tests {
                 remembered: false,
                 storage_pending: pending,
                 removing: pending,
+                credential_slot: String::new(),
+                replacement_pending: false,
+                replacement_invite: String::new(),
+                replacement_slot: String::new(),
+                cleanup_slot: String::new(),
+                cleanup_revoked: false,
             };
             store.entries.lock().await.insert(
                 info.id.clone(),
@@ -794,6 +1167,66 @@ mod tests {
         assert!(remote.info.storage_pending && remote.info.removing);
         assert!(remote.removed.load(Ordering::SeqCst));
         assert!(remote.secret.lock().await.is_none());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+    #[tokio::test]
+    async fn interrupted_pairing_blocks_old_requests_and_same_invitation_after_restart() {
+        let directory =
+            std::env::temp_dir().join(format!("commons-pairing-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("connections.json");
+        let node = "11111111-1111-4111-8111-111111111111";
+        let community = "22222222-2222-4222-8222-222222222222";
+        let invite = "33333333-3333-4333-8333-333333333333";
+        let id = format!("{node}:{community}:member");
+        // Existing metadata without recovery fields remains readable.
+        let original = serde_json::json!([{"id":id,"origin":"https://example.org","node_id":node,"community_id":community,"principal_id":"member","remembered":true,"removing":false}]);
+        write_private(&path, &serde_json::to_vec(&original).unwrap()).unwrap();
+        let store = Connections::new(path.clone()).unwrap();
+        let old = store.remote(&id).await.unwrap();
+        let mut info = old.info.clone();
+        info.replacement_pending = true;
+        info.replacement_invite = invite.into();
+        store
+            .publish(info.clone(), Some("old-secret-never-persisted".into()))
+            .await
+            .unwrap();
+        assert!(old.removed.load(Ordering::SeqCst));
+        let mut reopened = Connections::new(path.clone()).unwrap();
+        assert_eq!(
+            reopened
+                .operation(&id, Request::Settings {})
+                .await
+                .unwrap_err()
+                .code,
+            "ReplacementPending"
+        );
+        let invitation = serde_json::json!({"version":1,"origin":"https://example.org","node_id":node,"community_id":community,"invite_id":invite,"expires_at_ms":1,"secret":"private-invitation-code"});
+        assert_eq!(
+            reopened
+                .replace(&id, &invitation.to_string(), "test".into())
+                .await
+                .unwrap_err()
+                .code,
+            "EnrollmentUncertain"
+        );
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(!saved.contains("old-secret") && !saved.contains("private-invitation-code"));
+        // Reject aliasing a staged or cleanup slot to the active credential.
+        for field in ["replacement_slot", "cleanup_slot"] {
+            let mut invalid: Value = serde_json::from_str(&saved).unwrap();
+            invalid[0][field] = id.clone().into();
+            write_private(&path, &serde_json::to_vec(&invalid).unwrap()).unwrap();
+            assert!(Connections::new(path.clone()).is_err());
+        }
+        // A failed publication cannot re-enable an old in-flight request.
+        reopened.path = path.join("not-a-directory");
+        let blocked = reopened.remote(&id).await.unwrap();
+        assert_eq!(
+            reopened.publish(info, None).await.unwrap_err().code,
+            "ConnectionStorage"
+        );
+        assert!(blocked.removed.load(Ordering::SeqCst));
         std::fs::remove_dir_all(directory).unwrap();
     }
     #[test]
