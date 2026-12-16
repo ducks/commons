@@ -20,7 +20,12 @@ let discovery = $state<Discovery>(), acceptedAddress = $state('');
 let statuses = $state<Record<string, { online: boolean; activity: boolean }>>({});
 const clients = new Map<string, ReturnType<typeof scopedClient>>();
 function client(id: string) { let value = clients.get(id); if (!value) { value = scopedClient(id); clients.set(id, value); } return value; }
-function report(cause: unknown) { error = (cause as Failure).message || 'Could not update community connections.'; }
+async function report(cause: unknown) {
+  const failure = cause as Failure;
+  error = failure.message || 'Could not update community connections.';
+  if (failure.code === 'RateLimited') error += ' Retry after ' + new Date(Date.now() + (failure.retry_after_seconds ?? 60) * 1000).toLocaleTimeString() + '.';
+  await tick(); document.getElementById('connection-error')?.focus();
+}
 async function startup() {
   try {
     const [records, previous, usable] = await Promise.all([
@@ -87,9 +92,9 @@ async function recover(id: string, op: 'replace' | 'resume_replacement' | 'disca
   }
   try {
     const result = await manage<{ warning?: string }>(op, { id, ...(op === 'replace' ? { text, device_label: device.trim() } : {}) });
-    warning = result.warning || '';
+    warning = result.warning || (op === 'cleanup' ? 'Previous device session cleanup finished.' : op === 'discard_replacement' ? 'Interrupted pairing cleared.' : 'Device session replaced. You can return to your community.');
   } catch (cause) { report(cause); }
-  finally { try { await load(); } catch (cause) { report(cause); } busy = false; }
+  finally { try { await load(); } catch (cause) { report(cause); } busy = false; await tick(); document.getElementById(error ? 'connection-error' : 'connection-notice')?.focus(); }
 }
 async function remove(id: string) {
   removingId = ''; busy = true; error = ''; warning = '';
@@ -122,7 +127,7 @@ async function rename(id: string) {
   try { await manage('label', { id, label }); await load(); } catch (cause) { report(cause); }
   finally { busy = false; }
 }
-function showConnectionSettings() { connectionSettings = true; open = false; profileId = ''; label = connections.find(c => c.id === selected)?.label || ''; }
+async function showConnectionSettings() { connectionSettings = true; open = false; profileId = ''; label = connections.find(c => c.id === selected)?.label || ''; await tick(); document.getElementById('connection-settings-title')?.focus(); }
 onMount(() => { startup(); });
 </script>
 <div class="community-shell" data-ready={ready} data-theme={themes[selected] || 'system'}>
@@ -138,8 +143,8 @@ onMount(() => { startup(); });
     {#if connections.some(c => c.id === selected)}<button disabled={busy} onclick={showConnectionSettings}>Community settings</button>{/if}
   </nav>
   {#if switching}<div class="banner" role="status">Opening community…</div>{/if}
-  {#if error}<div class="banner error" role="alert">{error}</div>{/if}
-  {#if warning}<div class="banner" role="status">{warning}</div>{/if}
+  {#if error}<div class="banner error" id="connection-error" tabindex="-1" role="alert">{error}</div>{/if}
+  {#if warning}<div class="banner" id="connection-notice" tabindex="-1" role="status">{warning}</div>{/if}
   {#if !ready}<section class="connection-panel" role="status"><h1>Opening Commons</h1><p>Checking your communities and this computer…</p></section>
   {:else if !selected && !open && !connectionSettings && !switching}
     <section class="connection-panel"><p class="eyebrow">COMMONS</p><h1>Welcome to Commons</h1>
@@ -179,7 +184,7 @@ onMount(() => { startup(); });
   {#if connectionSettings}
     {#each connections.filter(c => c.id === selected) as connection (connection.id)}
       <section class="connection-panel" aria-label="Community settings">
-        <h1>Community settings</h1><p>Connection settings for this device. Your profile and preferences live in the community’s Settings.</p><p>{connection.origin}</p>
+        <h1 id="connection-settings-title" tabindex="-1">Community settings</h1><p>Connection settings for this device. Your profile and preferences live in the community’s Settings.</p><p>{connection.origin}</p>
         {#if identities[connection.id]}<p>Signed in as <strong>{identities[connection.id]}</strong></p>{/if}
         <p>{connection.storage_pending ? 'Saving session incomplete' : connection.remembered ? 'Saved in Linux keyring' : 'Session-only'}</p>
         <form onsubmit={event => { event.preventDefault(); rename(connection.id); }}>
@@ -230,6 +235,6 @@ onMount(() => { startup(); });
   {/if}
   {#if ready && local}<div hidden={selected !== 'local' || open || !!profileId || connectionSettings || switching}><Workspace bind:this={workspaces['local']} ontheme={theme => themes['local'] = theme} onidentity={name => identities['local'] = name} client={client('local')} active={selected === 'local' && !open && !connectionSettings && !profileId && !switching} onstatus={(online, notice) => status('local', online, notice)} /></div>{/if}
   {#each connections.filter(c => !c.removing && !c.replacement_pending) as connection (connection.id)}
-    <div hidden={selected !== connection.id || open || !!profileId || connectionSettings || switching}><Workspace bind:this={workspaces[connection.id]} ontheme={theme => themes[connection.id] = theme} onidentity={name => identities[connection.id] = name} scope={connection.id} client={client(connection.id)} remote active={selected === connection.id && !open && !profileId && !connectionSettings && !switching} onstatus={(online, notice) => status(connection.id, online, notice)} /></div>
+    <div hidden={selected !== connection.id || open || !!profileId || connectionSettings || switching}><Workspace bind:this={workspaces[connection.id]} ontheme={theme => themes[connection.id] = theme} onidentity={name => identities[connection.id] = name} scope={connection.id} client={client(connection.id)} onrecover={showConnectionSettings} remote active={selected === connection.id && !open && !profileId && !connectionSettings && !switching} onstatus={(online, notice) => status(connection.id, online, notice)} /></div>
   {/each}
 </div>

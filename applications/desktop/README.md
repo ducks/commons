@@ -228,3 +228,25 @@ Changing revisions still requires reload. The local D-Bus deadline is eight seco
 separate native desktop VM with Secret Service. The fixture uses disposable test
 certificates; never deploy those keys. Broader two-participant network/reboot
 qualification and the interactive demo remain slice 014, followed by alpha 009.
+
+## Recovery guidance and settings
+
+Disconnected workspaces explain whether the service is unavailable, the keyring
+needs unlocking, the saved session expired or was revoked, permissions changed,
+or the pinned identity, HTTPS certificate or protocol needs administrator help.
+**Recover account** opens the saved connection's pairing controls. Connection
+errors and completed pairing actions receive focus so keyboard users can find
+the result. Identity and certificate errors never change the saved trust pins.
+
+Rate-limited communities show a retry time. The host enforces the gateway's
+`Retry-After` delay for manual and background requests to that origin; other
+origins keep working. The supported value is delta-seconds from 0 through 86400,
+with a 60-second fallback for absent or unsupported values. Cooldowns are
+process-local; the server remains authoritative after restart. Drafts survive a
+rate limit, while actions that make requests wait until the delay expires.
+
+Community Settings offers a timezone search backed by that service's installed
+catalog, capped at 50 matches. Search by city or region and select a result;
+exact-name entry remains available. Profile/preferences saves report results by
+the affected form and retain edits on revision conflicts. Reloading saved
+settings requires confirmation before discarding either form's unsaved edits.

@@ -21,6 +21,21 @@ class Desktop:
         result = self.call('POST', '/session', {'capabilities': {'alwaysMatch': {'webkitgtk:browserOptions': {'binary': '/run/current-system/sw/bin/commons-desktop'}}}})
         self.session = result['sessionId']
         self.wait("document.body.innerText.includes('Connected')")
+        self.js("""
+          const invoke = window.__TAURI_INTERNALS__.invoke;
+          window.nativeRequestFailures = [];
+          window.__TAURI_INTERNALS__.invoke = async (command, args, ...rest) => {
+            const started = performance.now();
+            try { return await invoke(command, args, ...rest); }
+            catch (error) {
+              if (command === 'service') {
+                window.nativeRequestFailures.push({op:args?.request?.op, code:error.code, message:error.message, elapsed:performance.now()-started});
+                window.nativeRequestFailures = window.nativeRequestFailures.slice(-20);
+              }
+              throw error;
+            }
+          };
+        """)
     def call(self, method, path, data=None):
         prefix = '/session/' + self.session if self.session else ''
         req = urllib.request.Request(self.url + prefix + path, data=None if data is None else json.dumps(data).encode(), method=method, headers={'Content-Type':'application/json'})
@@ -36,7 +51,7 @@ class Desktop:
         while time.monotonic() < deadline:
             if self.js('return ' + expression): return
             time.sleep(.15)
-        raise AssertionError(self.js('return document.body.innerText'))
+        raise AssertionError(self.js('return {view:document.body.innerText, requests:window.nativeRequestFailures}'))
     def click(self, text):
         self.wait(f"Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim().startsWith( {json.dumps(text)}) && !b.disabled)")
         self.js("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().startsWith( arguments[0])).click()", text)
@@ -86,7 +101,9 @@ alice.field('Display name', 'System')
 alice.field('Avatar', 'diamond')
 alice.click('Save profile')
 alice.has('Profile saved.')
-alice.field('Timezone', 'America/New_York')
+alice.field('Search timezones', 'New York')
+alice.click('Find timezones')
+alice.field('Matching timezones', 'America/New_York')
 alice.field('Appearance', 'dark')
 alice.field('Notifications', 'mentions')
 alice.click('Save preferences')
@@ -97,9 +114,16 @@ current = cli('alice', 'settings')
 cli('alice', 'set-profile', str(current['revision']), 'Alice', 'triangle')
 alice.field('Display name', 'Stale overwrite')
 alice.click('Save profile')
-alice.has('This changed in another client')
+alice.has('Settings changed in another client')
+assert alice.js("return document.activeElement.textContent.includes('Your edits are kept here')")
+alice.screenshot('settings-conflict-recovery')
 assert cli('alice', 'settings')['profile']['display_name'] == 'Alice'
 alice.click('Reload saved settings')
+alice.has('Unsaved edits will be discarded')
+alice.click('Keep editing settings')
+assert alice.js("return document.querySelector('input').value") == 'Stale overwrite'
+alice.click('Reload saved settings')
+alice.click('Confirm reload settings')
 alice.wait("document.querySelector('input').value === 'Alice'")
 
 # An uncertain send retries its original key after the host deadline expires.
@@ -201,7 +225,7 @@ bob.has('Private views were cleared')
 assert 'Hello from Alice' not in bob.js('return document.body.innerText')
 assert 'Workshop' not in bob.js('return document.body.innerText')
 bob.screenshot('access-revoked')
-bob.click('Reconnect')
+bob.click('Reload available conversations')
 bob.has('Connected')
 bob.has('No channels are available to you yet')
 assert 'Workshop' not in bob.js('return document.body.innerText')
@@ -236,7 +260,8 @@ outage = Path('/run/systemd/system/commons-collaboration.service.d/desktop-outag
 outage.parent.mkdir(parents=True, exist_ok=True)
 outage.write_text('[Unit]\nConditionPathExists=/run/commons-test-online\n')
 subprocess.check_call(['systemctl','daemon-reload'])
-subprocess.check_call(['systemctl','stop','commons-collaboration.service'])
+# A concurrent desktop D-Bus activation must not replace the deliberate stop job.
+subprocess.check_call(['systemctl','--job-mode=replace-irreversibly','stop','commons-collaboration.service'])
 alice.has('Disconnected. Private views were cleared')
 bob.has('Disconnected. Private views were cleared')
 alice.screenshot('disconnected')

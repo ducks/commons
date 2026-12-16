@@ -43,6 +43,13 @@ time (second precision), timezone and UTC offset, including DST. Theme choices
 are system/light/dark. The [desktop client](../desktop/README.md) applies the saved
 preference; the service itself owns persistence and validation, not GUI rendering.
 
+The authenticated `FindTimezones(search)` D-Bus method and HTTPS `timezones`
+operation search this installed catalog. Search is a case-insensitive literal
+substring, at most 100 UTF-8 bytes without control characters. Results are sorted
+by name with C collation and limited to 50; an empty search returns the first 50.
+Refine the search when the result is full. This is additive: the existing settings
+options tuple and save validation stay compatible.
+
 ## Notification policy
 
 NotificationSummary works for channels and topics. Unread and explicit-mention

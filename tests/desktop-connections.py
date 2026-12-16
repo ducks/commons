@@ -29,7 +29,9 @@ for text in ['{}', 'x' * 4097]:
 wrong = dict(seed['alpha']['desktop_invite'], node_id=str(uuid.uuid4()))
 assert app.manage('inspect_invitation', text=json.dumps(wrong))['error']['code'] == 'IdentityMismatch'
 for address in ['http://alpha', 'https://alpha:444', 'https://user@alpha', 'https://alpha/?token=bad']:
-    assert not app.manage('inspect', address=address)['ok']
+    result = app.manage('inspect', address=address)
+    assert not result['ok']
+    if address == 'https://alpha:444': assert result['error']['code'] == 'TlsFailure'
 discovered = app.manage('inspect', address='https://alpha')
 assert discovered['ok'], discovered
 future = app.manage('inspect', address='https://alpha:445')
@@ -150,6 +152,12 @@ path.write_text(json.dumps(changed))
 app = Desktop()
 assert app.js("return document.querySelector('.communities [aria-current=page]').textContent").strip().startswith('beta')
 assert app.operation(alpha['id'], 'settings')['error']['code'] == 'IdentityMismatch'
+app.click('Alpha workshop')
+app.has('Community identity changed')
+app.screenshot('recovery-identity-changed')
+app.click('View connection settings')
+app.has('Recover this account')
+app.click('beta')
 beta_settings = app.operation(ids['beta'], 'settings')
 assert beta_settings['ok'], beta_settings
 app.close()

@@ -11,6 +11,9 @@ pub struct Bus(Mutex<Option<zbus::Connection>>);
 pub enum Request {
     Settings {},
     Options {},
+    Timezones {
+        search: String,
+    },
     Profile {
         id: String,
     },
@@ -121,6 +124,8 @@ pub enum Request {
 pub struct Failure {
     pub code: &'static str,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_after_seconds: Option<u64>,
 }
 impl From<AccessError> for Failure {
     fn from(error: AccessError) -> Self {
@@ -137,6 +142,7 @@ impl From<AccessError> for Failure {
         Self {
             code,
             message: error.to_string(),
+            retry_after_seconds: None,
         }
     }
 }
@@ -144,6 +150,7 @@ fn unavailable(error: impl std::fmt::Display) -> Failure {
     Failure {
         code: "Unavailable",
         message: error.to_string(),
+        retry_after_seconds: None,
     }
 }
 fn json(value: impl Serialize) -> Result<Value, Failure> {
@@ -154,6 +161,7 @@ async fn dispatch(proxy: &CollaborationProxy<'_>, request: Request) -> Result<Va
     match request {
         Request::Settings {} => json(proxy.get_own_settings().await?),
         Request::Options {} => json(proxy.get_settings_options().await?),
+        Request::Timezones { search } => json(proxy.find_timezones(&search).await?),
         Request::Profile { id } => json(proxy.get_profile(&id).await?),
         Request::SaveProfile {
             revision,

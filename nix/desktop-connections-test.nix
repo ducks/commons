@@ -50,7 +50,15 @@ let
       locations."/v1/node".proxyPass = "http://127.0.0.1:4891";
       locations."/v1/enroll".return = "444";
     };
-    networking.firewall.allowedTCPPorts = [ 444 445 446 ];
+    services.nginx.virtualHosts.rate-limited = {
+      onlySSL = true;
+      listen = [{ addr = "0.0.0.0"; port = 447; ssl = true; }];
+      sslCertificate = "${certificates}/cert.pem";
+      sslCertificateKey = "${certificates}/key.pem";
+      extraConfig = "access_log /var/log/nginx/cooldown.log combined;";
+      locations."/" = { return = "429"; extraConfig = "add_header Retry-After 2 always;"; };
+    };
+    networking.firewall.allowedTCPPorts = [ 444 445 446 447 ];
     users.users.operator = { isNormalUser = true; uid = 1100; extraGroups = [ "commons-members" ]; };
     system.stateVersion = "26.05";
   };
@@ -128,6 +136,7 @@ in pkgs.testers.runNixOSTest {
       if not name.startswith("wrong"): assert status["consumed_principal"] == principal
     query = "SELECT count(*) FROM remote_sessions WHERE NOT revoked"
     assert beta.succeed("su -s /bin/sh commons-collaboration -c " + shlex.quote("psql -d commons-collaboration -At -c " + shlex.quote(query))).strip() == "0"
+    assert alpha.succeed("wc -l < /var/log/nginx/cooldown.log").strip() == "2"
     client.copy_from_vm("/tmp/commons-screenshots", "screenshots")
     # Native removal revoked the device session and never allocated a server Unix account.
     for server in (alpha, beta):

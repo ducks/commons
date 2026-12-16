@@ -11,4 +11,4 @@ export type Changes = { items: Change[]; cursor: string; has_more: boolean };
 export type Mute = { conversation_id: string; revision: number; muted: boolean };
 export type Attention = { attention_count: number; attention_capped: boolean };
 export type Activity = { principal_id: string; kind: string; typing: boolean };
-export type Failure = { code: string; message: string };
+export type Failure = { code: string; message: string; retry_after_seconds?: number };

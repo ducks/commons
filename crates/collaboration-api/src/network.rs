@@ -20,6 +20,7 @@ operations! {
     Whoami {} => Profile,
     Settings {} => UserSettings,
     Options {} => SettingsOptions,
+    Timezones { search: String } => Vec<String>,
     Profile { id: String } => Profile,
     SaveProfile { revision: u64, name: String, avatar: String } => UserSettings,
     SavePreferences { revision: u64, timezone: String, theme: String, level: String } => UserSettings,

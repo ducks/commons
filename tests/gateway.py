@@ -146,6 +146,14 @@ op(a, "save_profile", revision=settings["revision"], name="Stale", avatar="circl
 op(a, "save_preferences", revision=updated["revision"], timezone="UTC", theme="dark", level="mentions")
 assert op(b, "profile", id=first["principal_id"])["display_name"] == "Remote member"
 assert op(a, "options")
+assert "timezones" in node["capabilities"]
+zones = op(a, "timezones", search="new_york")
+assert "America/New_York" in zones and all("new_york" in zone.lower() for zone in zones)
+assert request("POST", "/v1/operations", {"op":"timezones", "search":""})[0] == 401
+assert op(a, "timezones", search="%") == []
+assert op(a, "timezones", search="not-a-timezone") == []
+assert len(op(a, "timezones", search="")) == 50
+op(a, "timezones", search="x" * 101, expected=400)
 op(a, "presence", id=channel["id"], present=True)
 op(a, "typing", id=channel["id"], typing=True)
 assert op(b, "activity", id=channel["id"], cursor="", limit=1)["items"][0]["typing"]

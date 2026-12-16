@@ -276,6 +276,7 @@ async fn discover(State(state): State<Arc<Gateway>>) -> Response {
         "settings",
         "durable_changes",
         "message_windows",
+        "timezones",
     ];
     if !state.service.chat_config.disable_activity {
         capabilities.push("presence");
@@ -519,6 +520,7 @@ impl Gateway {
             }
             O::Settings {} => R::Settings(service.own_settings(caller, None).await?),
             O::Options {} => R::Options(service.settings_options(caller).await?),
+            O::Timezones { search } => R::Timezones(service.timezones(caller, &search).await?),
             O::Profile { id } => R::Profile(service.public_profile(caller, &id).await?),
             O::SaveProfile {
                 revision,

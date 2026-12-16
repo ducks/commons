@@ -177,3 +177,11 @@ The matching local D-Bus method is `GetMessageWindow(MessageWindowQuery)`.
 New desktop message navigation requires this capability; an older server produces
 an explicit update-required state. See [.arf/MESSAGE-WINDOWS.md](../../.arf/MESSAGE-WINDOWS.md)
 for client request budgets and restoration behavior.
+
+### Timezone discovery
+
+The `timezones` capability advertises the authenticated
+`{"op":"timezones","search":"new_york"}` operation. It returns up to 50 installed
+PostgreSQL timezone names matching a case-insensitive literal substring. Search
+is limited to 100 UTF-8 bytes without control characters. Clients can retain the
+current zone or enter an exact name when a server lacks this capability.
