@@ -21,6 +21,21 @@ class Desktop:
         result = self.call('POST', '/session', {'capabilities': {'alwaysMatch': {'webkitgtk:browserOptions': {'binary': '/run/current-system/sw/bin/commons-desktop'}}}})
         self.session = result['sessionId']
         self.wait("document.body.innerText.includes('Connected')")
+        self.js("""
+          const invoke = window.__TAURI_INTERNALS__.invoke;
+          window.nativeRequestFailures = [];
+          window.__TAURI_INTERNALS__.invoke = async (command, args, ...rest) => {
+            const started = performance.now();
+            try { return await invoke(command, args, ...rest); }
+            catch (error) {
+              if (command === 'service') {
+                window.nativeRequestFailures.push({op:args?.request?.op, code:error.code, message:error.message, elapsed:performance.now()-started});
+                window.nativeRequestFailures = window.nativeRequestFailures.slice(-20);
+              }
+              throw error;
+            }
+          };
+        """)
     def call(self, method, path, data=None):
         prefix = '/session/' + self.session if self.session else ''
         req = urllib.request.Request(self.url + prefix + path, data=None if data is None else json.dumps(data).encode(), method=method, headers={'Content-Type':'application/json'})
@@ -36,7 +51,7 @@ class Desktop:
         while time.monotonic() < deadline:
             if self.js('return ' + expression): return
             time.sleep(.15)
-        raise AssertionError(self.js('return document.body.innerText'))
+        raise AssertionError(self.js('return {view:document.body.innerText, requests:window.nativeRequestFailures}'))
     def click(self, text):
         self.wait(f"Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim().startsWith( {json.dumps(text)}) && !b.disabled)")
         self.js("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().startsWith( arguments[0])).click()", text)
@@ -245,7 +260,8 @@ outage = Path('/run/systemd/system/commons-collaboration.service.d/desktop-outag
 outage.parent.mkdir(parents=True, exist_ok=True)
 outage.write_text('[Unit]\nConditionPathExists=/run/commons-test-online\n')
 subprocess.check_call(['systemctl','daemon-reload'])
-subprocess.check_call(['systemctl','stop','commons-collaboration.service'])
+# A concurrent desktop D-Bus activation must not replace the deliberate stop job.
+subprocess.check_call(['systemctl','--job-mode=replace-irreversibly','stop','commons-collaboration.service'])
 alice.has('Disconnected. Private views were cleared')
 bob.has('Disconnected. Private views were cleared')
 alice.screenshot('disconnected')

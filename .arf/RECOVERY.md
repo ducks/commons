@@ -1,9 +1,9 @@
 # Recovery (022)
 
-022 is being qualified in two parts. Same-account device credential replacement
-is implemented and qualified in `d048e55`. Distinct failure actions, Retry-After handling, supported
-timezone selection and settings conflict/reload UX remain the next part; they are
-not yet complete.
+022 is implemented and qualified in two parts. Same-account device credential replacement
+was implemented and qualified in `d048e55`. Recovery guidance, Retry-After handling,
+supported timezone selection and settings conflict/reload UX are implemented in
+`f1ff351`; the gateway, remote desktop and local desktop suites passed.
 
 ## Credential replacement
 
@@ -36,12 +36,17 @@ Failure cannot roll the new active slot back. Another replacement waits for this
 Removal retries cleanup and reports unconfirmed remote revocation separately
 from local deletion. No secret or invitation is written to metadata or logs.
 
-## Remaining settings work
+## Settings recovery
 
-The intended next part: profile/preferences are scoped to the selected community;
-connection settings are device-local. Timezone suggestions will come from the authenticated service's
-supported options. Save failures will stay beside the affected form, and reload
-explicitly replaces unsaved edits.
+Profile/preferences are scoped to the selected community; connection settings are
+device-local. Timezone suggestions come from authenticated, bounded search of the
+service's installed PostgreSQL timezone names. Search returns at most 50 names;
+the existing settings options tuple is unchanged and the server advertises the
+additive timezones capability. Exact-name entry remains available for older servers.
+
+Settings conflicts retain edits at their loaded revision and focus the affected
+form's explanation. Reload requires confirmation before replacing unsaved edits
+in either form. An inactive community does not take focus for a save result.
 
 ## Qualification and follow-up
 
@@ -53,21 +58,34 @@ persisted interruption states using real credentials; this is not a power-loss
 simulation. Wide and 800x600 screenshots were inspected. See the task file for
 exact outputs and checks.
 
-Continue on a new branch from main with actionable failures, cooldowns and
-settings recovery. Put recovery feedback near its controls and restore focus:
-global banners can be above the viewport after keyboard confirmation. The whole
-022 acceptance list is not yet complete.
+## Recovery guidance
 
-## Guidance and settings implementation (qualification pending)
+The desktop distinguishes unavailable services, locked keyrings, expired sessions,
+changed identity, TLS errors, protocol mismatch and lost access. Expired remote
+sessions lead to same-account recovery settings. Identity and TLS failures retain
+the existing trust boundary. Connection feedback receives focus after recovery,
+including when the message would otherwise be above the viewport.
 
-The next branch adds distinct recovery actions and focused feedback, host-side
-per-origin Retry-After enforcement plus a visible client cooldown, and bounded
-service-backed timezone search. Delta-seconds from 0 through 86400 are supported;
+Host-side per-origin Retry-After enforcement pauses requests, while a visible
+client cooldown preserves current drafts. Delta-seconds from 0 through 86400 are supported;
 missing/unsupported guidance falls back to 60 seconds. Active cooldowns are not
 evicted to make room for arbitrary new origin inspections. The host uses monotonic
 time and keeps the longest outstanding delay for an origin.
 
-Settings conflicts retain edits at their loaded revision, focus the affected
-form's explanation, and require confirmation before reload. Search returns at
-most 50 installed PostgreSQL timezone names; the existing settings options tuple
-is unchanged. The server advertises the additive timezones capability.
+Cooldown state is process-local. Unsupported headers, including HTTP-date values,
+use the fallback; this is not a persisted server rate-limit ledger.
+
+Full accessibility and first-time participant trials remain in 023. Automated
+focus, keyboard and recovery tests do not establish human usability.
+
+## Final qualification notes
+
+The local outage fixture now makes its stop job non-replaceable so concurrent
+D-Bus activation cannot cancel the deliberate outage. An intermediate run also
+disconnected during timezone search. Bounded request-failure diagnostics were
+added; the complete rerun passed, but the earlier cause is not established.
+
+The VM lacks an AT-SPI accessibility bus. Screenshot review found poor native
+select contrast in dark mode, a generic error banner beside specific recovery
+guidance, and a success notice that can outlive its state. These are recorded
+for 023, along with human trials; this slice does not claim accessibility signoff.

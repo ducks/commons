@@ -5,7 +5,7 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 
 [context]
 id = "022-recovery"
-status = "in-progress"
+status = "complete"
 depends_on = ["021-composing"]
 branch = "feat/recovery-guidance"
 spec = ".arf/UX.md"
@@ -13,16 +13,28 @@ acceptance = ["Outage, rate limit, locked keyring, expired/revoked credentials, 
 validation = ["Real service and keyring fault/restart tests with credential redaction checks","Native keyboard recovery, identity mismatch and cross-community isolation scenarios with screenshots"]
 
 design = ".arf/RECOVERY.md"
-completed_parts = ["Same-account credential replacement, staged recovery, old-session cleanup and session-only preservation"]
-remaining = ["Distinct actionable failure states and Retry-After cooldown", "Supported timezone selection and settings conflict/reload UX", "Integrated keyboard and cross-community recovery qualification"]
+completed_parts = ["Same-account credential replacement, staged recovery, old-session cleanup and session-only preservation", "Distinct recovery actions and per-origin cooldown", "Supported timezone search and settings conflict/reload recovery", "Native keyboard/focus and cross-community recovery qualification"]
+remaining = []
 
 implementation_commit = "d048e55"
-next_branch = "feat/recovery-guidance"
+next_branch = "feat/usability-qualification"
 evidence = "Same-account recovery part qualified: 24 renderer tests, 4 desktop host tests, workspace tests, Documents D-Bus integration and lint passed. The three-machine native HTTPS/Secret Service suite passed in 47.55 seconds: wrong node/account rejection, retained drafts on cancellation, keyboard confirmation, same-account activation, old-session invalidation, paused recovery across restart, matching/wrong/missing staged credentials, confirmed cleanup after deletion, incomplete original-save guard, locked keyring, session-only replacement, cross-community isolation and metadata/browser-storage/service-journal credential checks. The local native regression passed in 80.22 seconds, including existing navigation/composing coverage. Both Nix outputs were reconfirmed from cache with exit 0."
 validation_logs = ["/tmp/commons-022-check.log", "/tmp/commons-022-host-final.log", "/tmp/commons-022-workspace.log", "/tmp/commons-022-verified.log", "/tmp/commons-022-confirmed.log"]
 vm_outputs = ["/nix/store/n34p2h5hp6knh6aaahisf9r8dv3kfz9a-vm-test-run-commons-desktop-connections", "/nix/store/bqj3chlaa51nhxbwxdz4ys2fx12gal8m-vm-test-run-commons-desktop"]
 screenshots = ["result-desktop-connections-test/screenshots/commons-screenshots/recovery-pending-narrow.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-same-account.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-cleanup-complete.png"]
 qualification_notes = ["Fixed fixture reuse of an already-consumed control invitation and waited for the visible composer after asynchronous navigation", "The test CA now includes keyCertSign/cRLSign for Python strict certificate verification", "Observed a GNOME Keyring startup crash; the fixture now waits for the unlocked collection after restarting it", "The final test command was interrupted after both successful results were emitted; a cached rerun confirmed both derivations and exit 0"]
-limitations = ["022 remains in progress: distinct failure guidance, Retry-After handling and supported timezone/settings conflict UX are not implemented", "Crash-boundary tests construct persisted states using real server sessions and keyring entries; they do not simulate power loss", "Recovery banners may be above the viewport after keyboard confirmation; contextual feedback/focus placement belongs in the next recovery part", "GNOME Keyring daemon stability remains an environment qualification caveat", "Full accessibility and human usability qualification remain 023"]
+limitations = ["Crash-boundary tests construct persisted states using real server sessions and keyring entries; they do not simulate power loss", "GNOME Keyring daemon stability remains an environment qualification caveat", "Cooldowns are process-local; unsupported Retry-After values use a 60-second fallback", "An intermediate local run disconnected during timezone search; diagnostics were added and the full rerun passed, but the earlier cause is unconfirmed", "Full accessibility, dark select contrast, banner cleanup and human usability qualification remain 023"]
 
-guidance_status = "Implementation and unit checks in progress; native qualification pending"
+guidance_implementation_commit = "f1ff351"
+guidance_status = "Qualified: renderer, host, workspace, HTTPS gateway, remote desktop and local desktop checks passed"
+guidance_unit_evidence = "Svelte check: 0 errors and 0 warnings. All 32 renderer tests and 5 desktop host tests passed, along with the frontend build, Rust formatting/Clippy, workspace tests and Documents D-Bus integration."
+guidance_gateway_output = "/nix/store/3w1h1r56hrir1yvrkj10jv9lj5c9i6a8-vm-test-run-commons-https-gateway"
+guidance_gateway_evidence = "HTTPS gateway VM passed in 226.49 seconds, including authenticated timezone discovery/search, literal matching, bounded results and invalid-input rejection."
+guidance_remote_output = "/nix/store/61nqzhhsk8figbmzn81hd2fmbxm48nah-vm-test-run-commons-desktop-connections"
+guidance_remote_evidence = "Three-machine native HTTPS/Secret Service suite passed in 288.83 seconds. Verified revoked-session recovery, changed identity and untrusted TLS, focused recovery feedback, same-account replacement and interruption boundaries, real per-origin cooldown with nginx request counts, isolation and credential redaction."
+guidance_qualification_notes = ["Initial local VM run passed settings recovery but failed when concurrent D-Bus activation canceled the fixture's deliberate systemctl stop; make the stop job replace-irreversibly rather than ignoring its result", "Inspected revoked-session, changed-identity and narrow interrupted-pairing screenshots; recorded stale success notice and duplicate generic error copy for 023", "VM logs report no AT-SPI accessibility bus; these runs do not qualify screen-reader support"]
+
+guidance_local_output = "/nix/store/c4nby9a3qpx1hi9732xyns0qgyqxafq5-vm-test-run-commons-desktop"
+guidance_local_evidence = "Full local desktop VM passed in 103.94 seconds after making the deliberate outage stop non-replaceable. Includes D-Bus timezone search, retained conflict edits and reload confirmation, focus checks, outage recovery, composing and large-history navigation. Added bounded request-failure diagnostics after an intermediate unexpected disconnect that did not reproduce."
+guidance_validation_logs = ["/tmp/commons-022b-final-check.log", "/tmp/commons-022b-workspace.log", "/tmp/commons-022b-native.log", "/tmp/commons-022b-local-retry.log", "/tmp/commons-022b-local-diagnostic.log"]
+guidance_screenshots = ["result-desktop-connections-test/screenshots/commons-screenshots/recovery-revoked-session.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-identity-changed.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-pending-narrow.png", "result-desktop-test/screenshots/commons-screenshots/settings-conflict-recovery.png"]
