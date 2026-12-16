@@ -6,6 +6,7 @@ import uuid
 
 def run(alice, bob, cli, seed):
     def current(label='Message'):
+        alice.wait(f"Array.from(document.querySelectorAll('label')).some(e => e.textContent === {json.dumps(label)} && e.control)")
         return alice.js("return Array.from(document.querySelectorAll('label')).find(e=>e.textContent===arguments[0]).control.value", label)
 
     def message_action(mid, label):
@@ -88,7 +89,9 @@ def run(alice, bob, cli, seed):
     alice.field('Topic title','Topic draft title'); alice.field('Opening message','Opening draft text')
     alice.click('Chat'); alice.click('Forum'); alice.has('Topic title')
     assert current('Opening message') == 'Opening draft text'
-    alice.click('Other forum'); alice.click('New topic')
+    alice.click('Other forum')
+    alice.wait("document.querySelector('.section-title h1')?.textContent === 'Other forum' && !document.querySelector('.tabs button:disabled')")
+    alice.click('New topic')
     assert current('Opening message') == ''
     alice.click('Draft forum')
     alice.wait("document.querySelector('.new-topic textarea')?.value === 'Opening draft text'")
@@ -96,7 +99,7 @@ def run(alice, bob, cli, seed):
     alice.field('Message','Reply held while topic closes')
     alice.click('Close topic'); alice.has('This topic is closed to new replies')
     assert current() == 'Reply held while topic closes'
-    assert alice.js("return Array.from(document.querySelectorAll('.composer button')).find(b=>b.textContent==='Send message').disabled")
+    alice.wait("!document.querySelector('.tabs button:disabled') && Array.from(document.querySelectorAll('.composer button')).find(b=>b.textContent==='Send message')?.disabled === true")
     capture('composer-closed-topic')
     alice.click('Back to topics'); alice.click('Topic draft title')
     alice.wait("document.querySelector('.composer textarea')?.value === 'Reply held while topic closes'")

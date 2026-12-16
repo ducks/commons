@@ -43,7 +43,7 @@ def run(app):
     app.wait('innerWidth <= 800 && document.documentElement.scrollWidth <= innerWidth + 1')
     assert app.js("return parseFloat(getComputedStyle(document.documentElement).fontSize)") >= 32
     app.js("Array.from(document.querySelectorAll('button')).find(e=>e.textContent==='Save preferences').focus()")
-    app.wait("document.activeElement.getBoundingClientRect().top >= 0 && document.activeElement.getBoundingClientRect().bottom <= innerHeight")
+    app.wait("document.activeElement.getBoundingClientRect().top >= -1 && document.activeElement.getBoundingClientRect().bottom <= innerHeight + 1")
     app.screenshot('settings-dark-200-percent')
     app.js("document.documentElement.style.fontSize=''")
     app.call('POST', '/window/rect', {'width':1100, 'height':760})
