@@ -15,6 +15,8 @@ it.each([
   const request = vi.fn().mockRejectedValue({code,message:'Request rejected'}), onrecover = vi.fn();
   const view = render(Workspace,{remote:true,client:{request,page:vi.fn()},onrecover});
   await view.findByRole('heading',{name:title});
+  expect(view.queryByText('Request rejected')).toBeNull();
+  expect(view.queryByText(/preserve keys/)).toBeNull();
   const action = view.getByRole('button',{name:label});
   await waitFor(()=>expect((action as HTMLButtonElement).disabled).toBe(false));
   await fireEvent.click(action);

@@ -1,7 +1,7 @@
 # Commons UX milestone: easy to join, easy to use, clear to recover
 
-Status: slices 019-022 implemented and qualified, 2026-12-16. Slice 023 remains
-planned. Recorded visual follow-ups and an unexplained intermediate local disconnect
+Status: slices 019-022 implemented and qualified, 2026-12-16. Slice 023 is
+in progress. Recorded visual follow-ups and an unexplained intermediate local disconnect
 remain part of that qualification; this is not usability or accessibility signoff. Acceptance evidence is in their numbered specs/ files; automated
 checks do not replace the participant study planned in 023.
 

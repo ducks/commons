@@ -4,20 +4,31 @@ let
     sha256 = "sha256-MlvRfa1O5Cqc2/a+gG+l9TSuowEoCKCmrJ1d9oAVm0I=";
   }) {};
   desktop = import ./desktop-package.nix { inherit pkgs; };
+  accessibility = pkgs.writeShellScriptBin "commons-accessibility-test" ''
+    export GI_TYPELIB_PATH="${pkgs.glib.out}/lib/girepository-1.0"
+    exec ${pkgs.python3.withPackages (ps: [ ps.pygobject3 ])}/bin/python3 /etc/accessibility-native.py
+  '';
   session = user: display: port: {
     wantedBy = [ "multi-user.target" ];
     serviceConfig = { User = user; RuntimeDirectory = "commons-test-${user}"; };
-    path = with pkgs; [ xorg.xorgserver openbox dbus webkitgtk_4_1 ];
+    path = with pkgs; [ xorg.xorgserver openbox dbus glib webkitgtk_4_1 ];
     environment = {
       DISPLAY = display; XDG_RUNTIME_DIR = "/run/commons-test-${user}";
       TAURI_WEBVIEW_AUTOMATION = "true"; LIBGL_ALWAYS_SOFTWARE = "1";
       WEBKIT_DISABLE_DMABUF_RENDERER = "1";
+      XDG_DATA_DIRS = "${pkgs.at-spi2-core}/share:/run/current-system/sw/share";
     };
     script = ''
       Xvfb ${display} -screen 0 1280x900x24 -nolisten tcp -ac &
       for attempt in $(seq 1 100); do test -S /tmp/.X11-unix/X''${DISPLAY#:} && break; sleep 0.1; done
       openbox &
-      exec dbus-run-session -- WebKitWebDriver --port=${port} --host=127.0.0.1
+      exec dbus-run-session -- sh -eu -c '
+        printf %s "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/bus-address"
+        gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
+        gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
+        exec WebKitWebDriver --port=${port} --host=127.0.0.1
+      '
+
     '';
   };
 in pkgs.testers.runNixOSTest {
@@ -31,8 +42,10 @@ in pkgs.testers.runNixOSTest {
     users.users.helper = { isSystemUser = true; uid = 1110; group = "commons-members"; };
     systemd.services.desktop-alice = session "alice" ":11" "4445";
     systemd.services.desktop-bob = session "bob" ":12" "4446";
-    environment.systemPackages = with pkgs; [ python3 dbus glib xorg.xwininfo xdotool scrot desktop-file-utils ];
+    environment.systemPackages = with pkgs; [ python3 accessibility at-spi2-core dbus glib xorg.xwininfo xdotool scrot desktop-file-utils ];
     environment.etc."desktop-native.py".source = ../tests/desktop-native.py;
+    environment.etc."usability-native.py".source = ../tests/usability-native.py;
+    environment.etc."accessibility-native.py".source = ../tests/accessibility-native.py;
     environment.etc."navigation-native.py".source = ../tests/navigation-native.py;
     environment.etc."composing-native.py".source = ../tests/composing-native.py;
     fonts.packages = [ pkgs.noto-fonts ];
@@ -66,5 +79,6 @@ in pkgs.testers.runNixOSTest {
         print(machine.succeed("journalctl -u commons-collaboration -u desktop-alice -u desktop-bob --no-pager -n 150"))
         raise
     machine.copy_from_vm("/tmp/commons-screenshots", "screenshots")
+    machine.copy_from_vm("/tmp/commons-atspi.json", "accessibility")
   '';
 }
