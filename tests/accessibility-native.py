@@ -2,29 +2,21 @@
 import json
 import time
 from pathlib import Path
-from gi.repository import Gio, GLib
+import gi
 
-session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-address = session.call_sync('org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Bus', 'GetAddress', None, None, Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
-bus = Gio.DBusConnection.new_for_address_sync(address, Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
-
-
-def call(name, path, interface, method, args=None):
-    return bus.call_sync(name, path, interface, method, args, None, Gio.DBusCallFlags.NONE, 5000, None).unpack()[0]
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 
 
 def snapshot():
-    pending = [('org.a11y.atspi.Registry', '/org/a11y/atspi/accessible/root')]
-    seen, nodes = set(), []
+    desktop = Atspi.get_desktop(0)
+    assert desktop is not None, 'No AT-SPI desktop registered'
+    pending, nodes = [desktop], []
     while pending:
-        name, path = pending.pop()
-        if (name, path) in seen: continue
-        seen.add((name, path))
-        assert len(seen) <= 1500, 'Unexpectedly large accessibility tree'
-        props = call(name, path, 'org.freedesktop.DBus.Properties', 'GetAll', GLib.Variant('(s)', ('org.a11y.atspi.Accessible',)))
-        role = call(name, path, 'org.a11y.atspi.Accessible', 'GetRoleName')
-        nodes.append({'name':props.get('Name', ''), 'role':role})
-        pending.extend(call(name, path, 'org.a11y.atspi.Accessible', 'GetChildren'))
+        accessible = pending.pop()
+        assert len(nodes) < 1500, 'Unexpectedly large accessibility tree'
+        nodes.append({'name':accessible.get_name(), 'role':accessible.get_role_name()})
+        pending.extend(accessible.get_child_at_index(i) for i in range(accessible.get_child_count()))
     return nodes
 
 
@@ -35,5 +27,7 @@ while True:
     if {'Chat', 'Forum', 'Settings', 'Save profile', 'Save preferences'} <= names: break
     if time.monotonic() >= deadline: raise AssertionError(nodes)
     time.sleep(.25)
+for name in ('Save profile', 'Save preferences'):
+    assert any(node['name'] == name and 'button' in node['role'] for node in nodes), nodes
 Path('/tmp/commons-atspi.json').write_text(json.dumps(nodes, indent=2))
 print('Native AT-SPI application and settings controls exposed; human screen-reader trial remains pending')

@@ -5,7 +5,7 @@ let
   }) {};
   desktop = import ./desktop-package.nix { inherit pkgs; };
   accessibility = pkgs.writeShellScriptBin "commons-accessibility-test" ''
-    export GI_TYPELIB_PATH="${pkgs.glib.out}/lib/girepository-1.0"
+    export GI_TYPELIB_PATH="${pkgs.glib.out}/lib/girepository-1.0:${pkgs.at-spi2-core}/lib/girepository-1.0:${pkgs.gobject-introspection}/lib/girepository-1.0"
     exec ${pkgs.python3.withPackages (ps: [ ps.pygobject3 ])}/bin/python3 /etc/accessibility-native.py
   '';
   session = user: display: port: {
@@ -22,7 +22,7 @@ let
       Xvfb ${display} -screen 0 1280x900x24 -nolisten tcp -ac &
       for attempt in $(seq 1 100); do test -S /tmp/.X11-unix/X''${DISPLAY#:} && break; sleep 0.1; done
       openbox &
-      exec dbus-run-session -- sh -eu -c '
+      exec dbus-run-session -- ${pkgs.runtimeShell} -eu -c '
         printf %s "$DBUS_SESSION_BUS_ADDRESS" > "$XDG_RUNTIME_DIR/bus-address"
         gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
         gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
