@@ -105,7 +105,7 @@ impl Service {
                 }
                 if !tx
                     .query_one(
-                        "SELECT EXISTS(SELECT 1 FROM pg_timezone_names WHERE name=$1)",
+                        "SELECT EXISTS(SELECT 1 FROM pg_temp.commons_timezone_names WHERE name=$1)",
                         &[&request.timezone],
                     )
                     .await
@@ -189,7 +189,7 @@ impl Service {
             .await
             .map_err(access::identity)?;
         let rows = client.query(
-            "SELECT name FROM pg_timezone_names WHERE strpos(lower(name), lower($1)) > 0 ORDER BY name COLLATE \"C\" LIMIT 50",
+            "SELECT name FROM pg_temp.commons_timezone_names WHERE strpos(lower(name), lower($1)) > 0 ORDER BY name COLLATE \"C\" LIMIT 50",
             &[&search],
         ).await.map_err(database)?;
         Ok(rows.into_iter().map(|row| row.get(0)).collect())

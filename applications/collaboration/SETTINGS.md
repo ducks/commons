@@ -93,6 +93,14 @@ read state and delivery cursors. Older binaries need a matching database backup.
 
 ## Validation
 
+Timezone names are copied from PostgreSQL's installed catalog into a temporary
+table on the service's database connection before it publishes D-Bus or HTTP
+access. Search and preference validation use that snapshot, avoiding repeated
+catalog enumeration while interactive requests wait for the shared connection.
+This adds no persistent schema or backup data. Restart the service if the database
+server's timezone catalog changes in place. Authorization still runs for every
+request, and search retains its literal matching, ordering and 50-result limit.
+
 `make collaboration-vm-test` runs real multi-user system D-Bus and PostgreSQL
 checks: schema upgrade rollback, malformed identity fields, scoped profile reads,
 revision conflicts, private delivery, invalid choices, timezone/DST formatting,
