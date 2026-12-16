@@ -42,7 +42,7 @@ it('restores new and edit drafts separately, reauthorizes and discards explicitl
   await click('Discard edit'); await click('Keep draft'); expect(view.getByLabelText('Edit message')).toBeDefined();
   await click('Discard edit'); await click('Confirm discard');
   expect((view.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Unsent new message');
-  await click('Settings'); state.denied=true; await click('Chat'); await view.findByText(/Access changed/);
+  await click('Settings'); state.denied=true; await click('Chat'); await view.findByRole('heading', {name:'Your access changed'});
   state.denied=false; await click('Reload available conversations'); await click('# one'); expect((view.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
 });
 it('retries the exact unknown attempt without sending or clearing a newer draft', async () => {
@@ -100,7 +100,7 @@ it('retains original keys after a rejected retry and clears them on account chan
   state.failure=''; state.principal='different';
   // Polling or explicit activation detects a changed authenticated account.
   await view.component.activate();
-  await view.findByText(/active account changed/);
+  await view.findByRole('heading', {name:'Your account needs attention'});
   expect(view.queryByRole('button',{name:'Retry pending action'})).toBeNull();
 });
 it('blocks navigation at the byte limit until the user explicitly discards work', async () => {
@@ -118,7 +118,7 @@ it('reauthorizes a forum space before restoring an unsent topic draft', async ()
   const {view,state,click,input}=fixture();
   await click('Forum'); await click('Ideas'); await click('New topic'); await input('Private opening','Opening message');
   await click('Settings'); state.revokedSpace=true; await click('Forum');
-  await view.findByText(/Access changed/);
+  await view.findByRole('heading', {name:'Your access changed'});
   expect(view.queryByLabelText('Opening message')).toBeNull();
   state.revokedSpace=false; await click('Reload available conversations'); await click('Forum'); await click('Ideas'); await click('New topic');
   expect((view.getByLabelText('Opening message') as HTMLTextAreaElement).value).toBe('');

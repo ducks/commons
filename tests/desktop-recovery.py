@@ -118,6 +118,8 @@ assert app.js("return Array.from(document.querySelectorAll('textarea')).find(e=>
 app.screenshot('recovery-same-account')
 assert http('DELETE', '/v1/session', keyring_secret(record()['credential_slot']))[0] == 204
 app.has('Your session needs replacing')
+assert 'Device session replaced.' not in app.js('return document.body.innerText')
+assert 'preserve keys' not in app.js('return document.body.innerText')
 assert app.operation(control_id, 'settings')['ok']
 app.screenshot('recovery-revoked-session')
 app.click('Recover account')

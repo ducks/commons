@@ -22,19 +22,21 @@ class Desktop:
         self.session = result['sessionId']
         self.wait("document.body.innerText.includes('Connected')")
         self.js("""
-          const invoke = window.__TAURI_INTERNALS__.invoke;
+          const callbacks = window.__TAURI_INTERNALS__.callbacks;
+          const set = callbacks.set;
           window.nativeRequestFailures = [];
-          window.__TAURI_INTERNALS__.invoke = async (command, args, ...rest) => {
+          const record = function (id, callback) {
             const started = performance.now();
-            try { return await invoke(command, args, ...rest); }
-            catch (error) {
-              if (command === 'service') {
-                window.nativeRequestFailures.push({op:args?.request?.op, code:error.code, message:error.message, elapsed:performance.now()-started});
+            return set.call(this, id, data => {
+              if (data?.code && data?.message) {
+                window.nativeRequestFailures.push({code:data.code, message:data.message, elapsed:performance.now()-started});
                 window.nativeRequestFailures = window.nativeRequestFailures.slice(-20);
               }
-              throw error;
-            }
+              return callback(data);
+            });
           };
+          callbacks.set = record;
+          if (callbacks.set !== record) throw new Error('Could not install native failure diagnostics');
         """)
     def call(self, method, path, data=None):
         prefix = '/session/' + self.session if self.session else ''
@@ -51,7 +53,7 @@ class Desktop:
         while time.monotonic() < deadline:
             if self.js('return ' + expression): return
             time.sleep(.15)
-        raise AssertionError(self.js('return {view:document.body.innerText, requests:window.nativeRequestFailures}'))
+        raise AssertionError(self.js('return {view:document.body.innerText, requests:window.nativeRequestFailures, focus:{tag:document.activeElement.tagName, text:document.activeElement.textContent, rect:document.activeElement.getBoundingClientRect().toJSON()}, viewport:{width:innerWidth,height:innerHeight,scroll:scrollY}}'))
     def click(self, text):
         self.wait(f"Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim().startsWith( {json.dumps(text)}) && !b.disabled)")
         self.js("Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().startsWith( arguments[0])).click()", text)
@@ -64,6 +66,12 @@ class Desktop:
         return self.call('POST', '/execute/async', {'script': "const done=arguments[arguments.length-1]; window.__TAURI_INTERNALS__.invoke('service',{request:arguments[0]}).then(data=>done({ok:true,data})).catch(error=>done({ok:false,error}));", 'args':[request]})
     def close(self): self.call('DELETE', '')
 
+# First and repeated lookups must fit the desktop deadline after service readiness.
+for attempt in range(2):
+    started = time.monotonic()
+    result = subprocess.check_output(['su','-s','/bin/sh','alice','-c',shlex.join(['busctl','--timeout=8','--system','call','org.commons.Collaboration','/org/commons/Collaboration','org.commons.Collaboration1','FindTimezones','s','New_York'])], text=True)
+    assert '"America/New_York"' in result, result
+    print('Timezone lookup after readiness (including process startup)', attempt, round(time.monotonic() - started, 3), flush=True)
 alice = Desktop(4445)
 bob = Desktop(4446)
 alice.screenshot('initial-native')
@@ -94,6 +102,9 @@ for request in ({'op':'shell','command':'touch /tmp/desktop-pwned'}, {'op':'sett
 assert not Path('/tmp/desktop-pwned').exists()
 assert alice.ipc({'op':'settings'})['data']['profile']['principal_id'] == seed['alice']['principal_id']
 assert bob.ipc({'op':'settings'})['data']['profile']['principal_id'] == seed['bob']['principal_id']
+assert not alice.ipc({'op':'profile','id':'not-an-id'})['ok']
+assert alice.js('return nativeRequestFailures.length > 0'), 'Native failure diagnostics did not capture the rejected request'
+alice.js('nativeRequestFailures = []')
 
 # Real settings UI, including a stale form changed by another local client.
 alice.click('Settings')
@@ -110,12 +121,17 @@ alice.click('Save preferences')
 alice.has('Preferences saved.')
 alice.wait("document.querySelector('.app').dataset.theme === 'dark' && document.querySelector('.community-shell').dataset.theme === 'dark'")
 alice.screenshot('settings-dark')
+import runpy
+runpy.run_path('/etc/usability-native.py')['run'](alice)
+address = Path('/run/commons-test-alice/bus-address').read_text()
+subprocess.check_call(['su','-s','/bin/sh','alice','-c',shlex.join(['env','DBUS_SESSION_BUS_ADDRESS=' + address, 'DISPLAY=:11', 'commons-accessibility-test'])])
 current = cli('alice', 'settings')
 cli('alice', 'set-profile', str(current['revision']), 'Alice', 'triangle')
 alice.field('Display name', 'Stale overwrite')
 alice.click('Save profile')
 alice.has('Settings changed in another client')
-assert alice.js("return document.activeElement.textContent.includes('Your edits are kept here')")
+alice.wait("document.activeElement === document.querySelector('.settings-panel form [role=status]')")
+alice.wait("document.activeElement.getBoundingClientRect().top >= -1 && document.activeElement.getBoundingClientRect().bottom <= innerHeight + 1")
 alice.screenshot('settings-conflict-recovery')
 assert cli('alice', 'settings')['profile']['display_name'] == 'Alice'
 alice.click('Reload saved settings')

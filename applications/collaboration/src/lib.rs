@@ -204,6 +204,13 @@ impl Service {
             .await?
             .get(0);
         tx.commit().await?;
+        // Enumerating pg_timezone_names reads the zone catalog. Do it before
+        // accepting requests, not while holding the client for an interactive search.
+        client
+            .batch_execute(
+                "CREATE TEMP TABLE commons_timezone_names AS SELECT name FROM pg_timezone_names",
+            )
+            .await?;
         let mut cursor_key = [0; 32];
         cursor_key[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
         cursor_key[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());

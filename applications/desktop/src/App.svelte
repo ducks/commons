@@ -14,7 +14,7 @@ let themes = $state<Record<string, string>>({}), identities = $state<Record<stri
 const workspaces: Record<string, { activate: () => Promise<void> } | undefined> = {};
 let selectionEpoch = 0;
 let profileId = $state(''), profileName = $state('');
-let open = $state(false), busy = $state(false), error = $state(''), warning = $state('');
+let open = $state(false), busy = $state(false), error = $state(''), warning = $state(''), recoveryNotice = $state('');
 let address = $state(''), invite = $state(''), device = $state('Desktop'), remember = $state(true);
 let discovery = $state<Discovery>(), acceptedAddress = $state('');
 let statuses = $state<Record<string, { online: boolean; activity: boolean }>>({});
@@ -82,7 +82,7 @@ async function save(id: string) {
 }
 async function recover(id: string, op: 'replace' | 'resume_replacement' | 'discard_replacement' | 'cleanup') {
   if (busy) return;
-  busy = true; error = ''; warning = ''; pairingConfirm = false; discardPairingConfirm = false;
+  busy = true; error = ''; warning = ''; recoveryNotice = ''; pairingConfirm = false; discardPairingConfirm = false;
   const text = pairingText; pairingText = '';
   if (op !== 'cleanup') {
     // Unmount before asking the host to replace credentials, including failed attempts.
@@ -92,7 +92,8 @@ async function recover(id: string, op: 'replace' | 'resume_replacement' | 'disca
   }
   try {
     const result = await manage<{ warning?: string }>(op, { id, ...(op === 'replace' ? { text, device_label: device.trim() } : {}) });
-    warning = result.warning || (op === 'cleanup' ? 'Previous device session cleanup finished.' : op === 'discard_replacement' ? 'Interrupted pairing cleared.' : 'Device session replaced. You can return to your community.');
+    warning = result.warning || '';
+    recoveryNotice = warning ? '' : (op === 'cleanup' ? 'Previous device session cleanup finished.' : op === 'discard_replacement' ? 'Interrupted pairing cleared.' : 'Device session replaced. You can return to your community.');
   } catch (cause) { report(cause); }
   finally { try { await load(); } catch (cause) { report(cause); } busy = false; await tick(); document.getElementById(error ? 'connection-error' : 'connection-notice')?.focus(); }
 }
@@ -110,7 +111,7 @@ function status(id: string, online: boolean, notice: string) {
   statuses[id] = { online, activity: selected !== id && !!notice };
 }
 async function select(id: string) {
-  const epoch = ++selectionEpoch; busy = true; switching = true; error = '';
+  const epoch = ++selectionEpoch; busy = true; switching = true; error = ''; recoveryNotice = '';
   try {
     await workspaces[id]?.activate();
     if (epoch !== selectionEpoch) return;
@@ -144,7 +145,7 @@ onMount(() => { startup(); });
   </nav>
   {#if switching}<div class="banner" role="status">Opening community…</div>{/if}
   {#if error}<div class="banner error" id="connection-error" tabindex="-1" role="alert">{error}</div>{/if}
-  {#if warning}<div class="banner" id="connection-notice" tabindex="-1" role="status">{warning}</div>{/if}
+  {#if warning || (recoveryNotice && connectionSettings && !open)}<div class="banner" id="connection-notice" tabindex="-1" role="status">{warning || recoveryNotice}</div>{/if}
   {#if !ready}<section class="connection-panel" role="status"><h1>Opening Commons</h1><p>Checking your communities and this computer…</p></section>
   {:else if !selected && !open && !connectionSettings && !switching}
     <section class="connection-panel"><p class="eyebrow">COMMONS</p><h1>Welcome to Commons</h1>

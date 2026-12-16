@@ -116,7 +116,7 @@ it('restores an older window through tabs only after authorizing it again', asyn
   await clickReady(view, 'Settings');
   denied = true;
   await clickReady(view, 'Chat');
-  await view.findByText(/Access changed/);
+  await view.findByRole('heading', {name:'Your access changed'});
   expect(view.queryByText('Message 99988')).toBeNull();
   expect(view.queryByText('Message 100008')).toBeNull();
 });

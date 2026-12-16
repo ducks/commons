@@ -152,7 +152,7 @@ function failed(cause: unknown) {
   if (failure.code === 'RateLimited') { cooldown(failure); error = 'Community request limit reached. Requests are paused until the retry time.'; return; }
   if (['AccessDenied', 'Unauthenticated', 'IdentityMismatch', 'ProtocolMismatch', 'CredentialStorage', 'TlsFailure', 'ReplacementPending'].includes(failure.code)) {
     clearPrivate(); retrySend = undefined; retryTopic = undefined; connected = false; cursor = '';
-    error = failure.code === 'AccessDenied' ? 'Access changed. Private views were cleared. Reconnect to load what you can access.' : failure.message;
+    error = 'Private views were cleared. Unsent drafts in this community were discarded.';
   } else if (!failure.code || ['Unavailable', 'InvalidResponse', 'Redirect'].includes(failure.code)) {
     clearPrivate(); connected = false; cursor = '';
     error = 'Disconnected. Private views were cleared. Reconnect when the service is available.';

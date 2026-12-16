@@ -5,13 +5,21 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 
 [context]
 id = "023-usability-qualification"
-status = "planned"
+status = "in-progress"
 depends_on = ["022-recovery"]
 branch = "feat/usability-qualification"
 spec = ".arf/UX.md"
+qualification = ".arf/USABILITY.md"
 acceptance = ["Fresh/returning two-client journeys pass with default/non-default settings, empty/multi-page histories and relevant failures","Keyboard, assistive-technology spot check, 200 percent text scaling, light/dark/system and narrow-window evidence is recorded","Three first-time trials with the app installed and a reachable prepared community record completion, assistance and wrong turns; at least two join/send within five minutes without terminal or hints, and all identify current community/account","Unannounced draft loss during supported navigation, duplicate send, wrong-community write or unsafe recovery blocks signoff; documented clearing is evaluated for clear messaging","Human validation remains explicitly pending if unavailable; prioritized follow-ups and reproducible screenshots accompany results"]
 validation = ["Integrated native two-client walkthrough and request-bound checks","Manual accessibility and first-use observations using synthetic data"]
 
 recovery_visual_followups = ["The revoked-session screenshot shows the correct Recover account action, but a generic request-error banner above it still suggests reconnecting and preserving keys; consolidate the copy around the specific failure", "A previous device-session-replaced notice remains visible after a later revocation; scope or expire success notices so they cannot describe stale state"]
 
 additional_qualification_followups = ["Fix native select contrast in dark mode, including timezone, appearance and notifications; measure rather than infer contrast", "Ensure recovery screenshots wait for focus scrolling to settle so they actually show the feedback being asserted", "Provide an AT-SPI bus for the native assistive-technology check", "Investigate any recurrence of the intermediate local timezone-search disconnect using the added bounded request-failure diagnostics"]
+
+implementation_status = "Scoped technical pass complete: gateway, remote desktop, service/reboot and local desktop VMs passed; evidence and remaining human audit in USABILITY.md"
+human_status = "No human screen-reader or first-time participant trials performed"
+
+technical_commits = ["8259564", "e9c3d29", "6b751f7", "88930f9"]
+technical_log = "/tmp/commons-023-complete.log"
+remaining = ["Human accessibility audit, including focus outline at viewport edges and broader contrast/navigation", "Three first-time participant trials", "Prioritize follow-ups from observed human behavior"]

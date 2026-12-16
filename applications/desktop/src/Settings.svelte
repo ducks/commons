@@ -14,6 +14,11 @@ let timezone = $state(initial.timezone), theme = $state(initial.theme), level = 
 let profileStatus = $state(''), preferencesStatus = $state(''), searchStatus = $state('');
 let query = $state(''), matches = $state<string[]>([]), searching = $state(false), reloadOpen = $state(false);
 let profileFeedback = $state<HTMLParagraphElement>(), preferencesFeedback = $state<HTMLParagraphElement>(), reloadPrompt = $state<HTMLDivElement>(), reloadButton = $state<HTMLButtonElement>();
+function revealFeedback(element?: HTMLElement) {
+  if (!active || !element) return;
+  element.focus();
+  element.scrollIntoView({block:'nearest'});
+}
 function problem(cause: unknown) {
   const failure = cause as Failure;
   return failure.code === 'Conflict' ? 'Settings changed in another client. Your edits are kept here. Copy any changes you need, then reload the saved settings before trying again.' : failure.message || 'Could not save. Your edits are kept here.';
@@ -22,13 +27,13 @@ async function profile() {
   profileStatus = '';
   try { const result = await saveProfile(revision, name, avatar); if (result) { revision = result.revision; profileStatus = 'Profile saved.'; } }
   catch (cause) { profileStatus = problem(cause); }
-  await tick(); if (active) profileFeedback?.focus();
+  await tick(); revealFeedback(profileFeedback);
 }
 async function preferences() {
   preferencesStatus = '';
   try { const result = await savePreferences(revision, timezone, theme, level); if (result) { revision = result.revision; preferencesStatus = 'Preferences saved.'; } }
   catch (cause) { preferencesStatus = problem(cause); }
-  await tick(); if (active) preferencesFeedback?.focus();
+  await tick(); revealFeedback(preferencesFeedback);
 }
 async function findZones() {
   if (searching || busy) return;
@@ -37,12 +42,12 @@ async function findZones() {
   catch (cause) { searchStatus = (cause as Failure).message || 'Timezone search is unavailable. Keep your current timezone or try again.'; }
   finally { searching = false; }
 }
-async function confirmReload() { reloadOpen = true; await tick(); reloadPrompt?.focus(); }
+async function confirmReload() { reloadOpen = true; await tick(); revealFeedback(reloadPrompt); }
 </script>
 <section class="settings-panel">
   <div class="section-title"><div><p class="eyebrow">THIS COMMUNITY</p><h1 id={headingId} tabindex="-1">Settings</h1></div><button bind:this={reloadButton} onclick={confirmReload} disabled={busy}>Reload saved settings</button></div>
   <p class="muted">These settings belong to this community. Your profile is shared with people in your conversations; preferences are private. Device sessions and local labels are in Community settings.</p>
-  {#if reloadOpen}<div class="banner" role="alert" tabindex="-1" bind:this={reloadPrompt}><div><p>Replace both forms with the saved settings? Unsaved edits will be discarded. Copy anything you want to keep first.</p><button disabled={busy} onclick={reload}>Confirm reload settings</button><button disabled={busy} onclick={async () => { reloadOpen = false; await tick(); reloadButton?.focus(); }}>Keep editing settings</button></div></div>{/if}
+  {#if reloadOpen}<div class="banner" role="alert" tabindex="-1" bind:this={reloadPrompt}><div><p>Replace both forms with the saved settings? Unsaved edits will be discarded. Copy anything you want to keep first.</p><button disabled={busy} onclick={reload}>Confirm reload settings</button><button disabled={busy} onclick={async () => { reloadOpen = false; await tick(); revealFeedback(reloadButton); }}>Keep editing settings</button></div></div>{/if}
   <form onsubmit={event => { event.preventDefault(); profile(); }}>
     <h2>Profile</h2><label>Display name<input disabled={busy} bind:value={name} required maxlength="80" /></label>
     <label>Avatar<select disabled={busy} bind:value={avatar}>{#each Object.entries(avatars) as [value, symbol]}<option {value}>{symbol} {value}</option>{/each}</select></label>

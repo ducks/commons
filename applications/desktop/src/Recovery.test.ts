@@ -1,8 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import Workspace from './Workspace.svelte';
 import SettingsView from './Settings.svelte';
 const settings = {profile:{principal_id:'p',kind:'human',display_name:'Alice',avatar:'circle'},revision:1,timezone:'UTC',theme:'light',notification_level:'all'};
+beforeAll(() => { HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 it.each([
   ['Unauthenticated','Your session needs replacing','Recover account'],
@@ -15,6 +16,8 @@ it.each([
   const request = vi.fn().mockRejectedValue({code,message:'Request rejected'}), onrecover = vi.fn();
   const view = render(Workspace,{remote:true,client:{request,page:vi.fn()},onrecover});
   await view.findByRole('heading',{name:title});
+  expect(view.queryByText('Request rejected')).toBeNull();
+  expect(view.queryByText(/preserve keys/)).toBeNull();
   const action = view.getByRole('button',{name:label});
   await waitFor(()=>expect((action as HTMLButtonElement).disabled).toBe(false));
   await fireEvent.click(action);

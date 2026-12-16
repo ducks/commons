@@ -5,7 +5,7 @@ contract is [SPEC.md](SPEC.md). Slices 000-022 are complete, including the guide
 Release tagging and publication are separate.
 
 The current milestone is [participant ease of use](UX.md). Slices 019-022 are complete;
-023 is planned. Continue with 023; do not add more product features before reviewing
+023 is in progress. Continue with 023; do not add more product features before reviewing
 the integrated journey. Human usability evidence is separate from automated tests.
 
 | ID | Slice | Dependencies | Result |
@@ -33,7 +33,7 @@ the integrated journey. Human usability evidence is separate from automated test
 | 020 | Daily navigation | 019 | Complete: community settings/labels, bounded recent/history windows, authorized location restoration and list return paths |
 | 021 | Composing | 020 | Complete: bounded in-memory drafts, contextual replies, explicit send outcomes and safe actions |
 | 022 | Recovery | 021 | Complete: same-account credential recovery, distinct failure actions, cooldowns and settings recovery |
-| 023 | Usability qualification | 022 | Planned: integrated native/accessibility checks and recorded first-time participant trials |
+| 023 | Usability qualification | 022 | In progress: scoped technical matrix passed; human accessibility and participant trials pending |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
 numeric sorting; the network pivot defers local-only alpha qualification.
