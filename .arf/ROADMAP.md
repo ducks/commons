@@ -33,7 +33,7 @@ the integrated journey. Human usability evidence is separate from automated test
 | 020 | Daily navigation | 019 | Complete: community settings/labels, bounded recent/history windows, authorized location restoration and list return paths |
 | 021 | Composing | 020 | Complete: bounded in-memory drafts, contextual replies, explicit send outcomes and safe actions |
 | 022 | Recovery | 021 | Complete: same-account credential recovery, distinct failure actions, cooldowns and settings recovery |
-| 023 | Usability qualification | 022 | In progress: visual fixes and integrated native checks; human accessibility and participant trials pending |
+| 023 | Usability qualification | 022 | In progress: scoped technical matrix passed; human accessibility and participant trials pending |
 
 Implementation order is 010 through 014, then 009. Follow dependencies, not
 numeric sorting; the network pivot defers local-only alpha qualification.

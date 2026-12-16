@@ -83,7 +83,11 @@ focus, keyboard and recovery tests do not establish human usability.
 The local outage fixture now makes its stop job non-replaceable so concurrent
 D-Bus activation cannot cancel the deliberate outage. An intermediate run also
 disconnected during timezone search. Bounded request-failure diagnostics were
-added; the complete rerun passed, but the earlier cause is not established.
+added; the complete rerun passed. The subsequent 023 investigation established
+that the original collector could not replace Tauri's read-only invoke function.
+A verified collector caught eight-second service timeouts, and direct timezone
+catalog lookups took about twelve seconds in that VM. The startup catalog snapshot
+and its qualification are tracked in [USABILITY.md](USABILITY.md).
 
 The VM lacks an AT-SPI accessibility bus. Screenshot review found poor native
 select contrast in dark mode, a generic error banner beside specific recovery

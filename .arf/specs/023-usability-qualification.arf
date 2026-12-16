@@ -17,5 +17,9 @@ recovery_visual_followups = ["The revoked-session screenshot shows the correct R
 
 additional_qualification_followups = ["Fix native select contrast in dark mode, including timezone, appearance and notifications; measure rather than infer contrast", "Ensure recovery screenshots wait for focus scrolling to settle so they actually show the feedback being asserted", "Provide an AT-SPI bus for the native assistive-technology check", "Investigate any recurrence of the intermediate local timezone-search disconnect using the added bounded request-failure diagnostics"]
 
-implementation_status = "Visual fixes and technical fixture implemented; native qualification pending"
+implementation_status = "Scoped technical pass complete: gateway, remote desktop, service/reboot and local desktop VMs passed; evidence and remaining human audit in USABILITY.md"
 human_status = "No human screen-reader or first-time participant trials performed"
+
+technical_commits = ["8259564", "e9c3d29", "6b751f7", "88930f9"]
+technical_log = "/tmp/commons-023-complete.log"
+remaining = ["Human accessibility audit, including focus outline at viewport edges and broader contrast/navigation", "Three first-time participant trials", "Prioritize follow-ups from observed human behavior"]
