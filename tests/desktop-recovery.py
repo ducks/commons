@@ -80,6 +80,7 @@ assert app.operation(id, 'settings')['error']['code'] == 'ReplacementPending'
 assert app.operation(control_id, 'settings')['ok']
 assert keyring_secret(id) == old_secret
 assert record()['principal_id'] == info['principal_id']
+assert app.js("return document.activeElement.id === 'connection-error'")
 app.screenshot('recovery-wrong-account')
 app.call('POST', '/window/rect', {'width':800,'height':600})
 app.js("document.querySelector('[aria-label=\"Account recovery\"]').scrollIntoView({block:'start'})")
@@ -109,11 +110,19 @@ assert not updated['replacement_pending'] and not updated['cleanup_slot']
 assert not keyring_secret(id)
 assert http('POST', '/v1/operations', old_secret, {'op':'settings'})[0] == 401
 assert keyring_secret(updated['credential_slot'])
+assert app.js("return document.activeElement.id === 'connection-notice'")
 app.click('Back to community')
 app.click('# beta workshop')
 app.has('Native HTTPS message for beta')
 assert app.js("return Array.from(document.querySelectorAll('textarea')).find(e=>e.offsetParent!==null).value") == ''
 app.screenshot('recovery-same-account')
+assert http('DELETE', '/v1/session', keyring_secret(record()['credential_slot']))[0] == 204
+app.has('Your session needs replacing')
+assert app.operation(control_id, 'settings')['ok']
+app.screenshot('recovery-revoked-session')
+app.click('Recover account')
+app.has('Recover this account')
+assert app.js("return document.activeElement.id === 'connection-settings-title'")
 app.close()
 # Crash after keyring save but before activation: restart verifies the staged principal.
 previous = keyring_secret(record()['credential_slot'])
@@ -184,6 +193,13 @@ assert result['error']['code'] == 'Conflict' and 'Finish saving' in result['erro
 app.click('Save session')
 app.has('Saved in Linux keyring')
 assert record()['remembered'] and not record()['storage_pending']
+# The real host honors Retry-After even for manual commands and leaves beta usable.
+limited = app.manage('inspect', address='https://alpha:447')
+assert limited['error']['code'] == 'RateLimited' and limited['error']['retry_after_seconds'] == 2
+assert app.manage('inspect', address='https://alpha:447')['error']['code'] == 'RateLimited'
+assert app.operation(id, 'settings')['ok']
+time.sleep(2.1)
+assert app.manage('inspect', address='https://alpha:447')['error']['code'] == 'RateLimited'
 journal = subprocess.check_output(['journalctl', '--no-pager', '-u', 'desktop-alice.service'], text=True)
 private_values = [invitation['secret'] for invitation in seed.values()] + [old_secret, previous, lost['secret'], wrong_stage['secret'], keyring_secret(record()['credential_slot'])]
 assert all(private_values)

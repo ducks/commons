@@ -57,3 +57,17 @@ Continue on a new branch from main with actionable failures, cooldowns and
 settings recovery. Put recovery feedback near its controls and restore focus:
 global banners can be above the viewport after keyboard confirmation. The whole
 022 acceptance list is not yet complete.
+
+## Guidance and settings implementation (qualification pending)
+
+The next branch adds distinct recovery actions and focused feedback, host-side
+per-origin Retry-After enforcement plus a visible client cooldown, and bounded
+service-backed timezone search. Delta-seconds from 0 through 86400 are supported;
+missing/unsupported guidance falls back to 60 seconds. Active cooldowns are not
+evicted to make room for arbitrary new origin inspections. The host uses monotonic
+time and keeps the longest outstanding delay for an origin.
+
+Settings conflicts retain edits at their loaded revision, focus the affected
+form's explanation, and require confirmation before reload. Search returns at
+most 50 installed PostgreSQL timezone names; the existing settings options tuple
+is unchanged. The server advertises the additive timezones capability.

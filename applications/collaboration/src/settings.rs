@@ -174,6 +174,26 @@ impl Service {
         self.finish(tx, caller_context).await?;
         Ok(result)
     }
+    pub(crate) async fn timezones(
+        &self,
+        caller_context: crate::Caller,
+        search: &str,
+    ) -> Result<Vec<String>> {
+        if search.len() > 100 || search.chars().any(char::is_control) {
+            return Err(invalid(
+                "timezone search must be at most 100 bytes without control characters",
+            ));
+        }
+        let client = self.client.lock().await;
+        self.actor_with(&*client, caller_context)
+            .await
+            .map_err(access::identity)?;
+        let rows = client.query(
+            "SELECT name FROM pg_timezone_names WHERE strpos(lower(name), lower($1)) > 0 ORDER BY name COLLATE \"C\" LIMIT 50",
+            &[&search],
+        ).await.map_err(database)?;
+        Ok(rows.into_iter().map(|row| row.get(0)).collect())
+    }
     pub(crate) async fn settings_options(
         &self,
         caller_context: crate::Caller,

@@ -478,6 +478,17 @@ impl Service {
             .map_err(access::identity)?;
         self.public_profile(uid, principal_id).await
     }
+    async fn find_timezones(
+        &self,
+        search: &str,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<Vec<String>, AccessError> {
+        let caller = Self::caller(connection, &header)
+            .await
+            .map_err(access::identity)?;
+        self.timezones(caller, search).await
+    }
     async fn get_settings_options(
         &self,
         #[zbus(connection)] connection: &Connection,

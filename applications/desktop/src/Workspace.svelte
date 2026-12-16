@@ -1,22 +1,27 @@
 <script lang="ts">
 import { onMount, tick } from 'svelte';
 import { request as localRequest, page as localPage } from './api';
-let { scope = 'local', client = { request: localRequest, page: localPage }, active = true, remote = false, onstatus = (_connected: boolean, _notice: string) => {}, ontheme = (_theme: string) => {}, onidentity = (_name: string) => {} }: { scope?: string; client?: { request: typeof localRequest; page: typeof localPage }; active?: boolean; remote?: boolean; onstatus?: (connected: boolean, notice: string) => void; ontheme?: (theme: string) => void; onidentity?: (name: string) => void } = $props();
+let { scope = 'local', client = { request: localRequest, page: localPage }, active = true, remote = false, onstatus = (_connected: boolean, _notice: string) => {}, ontheme = (_theme: string) => {}, onidentity = (_name: string) => {}, onrecover = () => {} }: { scope?: string; client?: { request: typeof localRequest; page: typeof localPage }; active?: boolean; remote?: boolean; onstatus?: (connected: boolean, notice: string) => void; ontheme?: (theme: string) => void; onidentity?: (name: string) => void; onrecover?: () => void } = $props();
 const composerId = $derived('composer-' + scope);
 const headingId = $derived('heading-' + scope);
 async function request<T>(op: string, fields: Record<string, unknown> = {}): Promise<T> {
   if (stopped) throw { code: 'Cancelled', message: 'Workspace closed.' };
-  const result = await client.request<T>(op, fields);
+  checkCooldown();
+  let result: T;
+  try { result = await client.request<T>(op, fields); } catch (cause) { cooldown(cause); throw cause; }
   if (stopped) throw { code: 'Cancelled', message: 'Workspace closed.' };
   return result;
 }
 async function page<T>(op: string, fields: Record<string, unknown> = {}, cursor = '') {
   if (stopped) throw { code: 'Cancelled', message: 'Workspace closed.' };
-  const result = await client.page<T>(op, fields, cursor);
+  checkCooldown();
+  let result: Awaited<ReturnType<typeof client.page<T>>>;
+  try { result = await client.page<T>(op, fields, cursor); } catch (cause) { cooldown(cause); throw cause; }
   if (stopped) throw { code: 'Cancelled', message: 'Workspace closed.' };
   return result;
 }
 import { content } from './content';
+import { guidance, cooldownSeconds } from './recovery';
 import Message from './Message.svelte';
 import { Drafts, submitShortcut } from './drafts';
 import SettingsView from './Settings.svelte';
@@ -116,7 +121,18 @@ function keyboard(event: KeyboardEvent, topicForm = false) {
 }
 let title = $state(''), opening = $state(''), createOpen = $state(false), settingsKey = $state(0);
 let chatPage = $state(''), spacePage = $state(''), topicPage = $state('');
-let cursor = '', generation = 0, stopped = false, refreshing = false, retryAt = 0;
+let cursor = '', generation = 0, stopped = false, refreshing = false;
+let retryAt = $state(0), now = $state(Date.now()), failureCode = $state('');
+const waiting = $derived(now < retryAt);
+const recovery = $derived(guidance(failureCode, remote));
+function cooldown(cause: unknown) {
+  const failure = cause as Failure;
+  if (failure.code === 'RateLimited') { retryAt = Math.max(retryAt, Date.now() + cooldownSeconds(failure) * 1000); now = Date.now(); }
+}
+function checkCooldown() {
+  if (Date.now() < retryAt) throw { code:'RateLimited', message:'Wait until the retry time.', retry_after_seconds:Math.ceil((retryAt-Date.now())/1000) };
+}
+
 let retrySend = $state<{ id: string; key: string; text: string; reply: string; chat: boolean; mentions: string[]; principal:string; destination:string }>();
 let retryTopic = $state<{ space: string; title: string; text: string; key: string; principal:string; destination:string }>();
 const seen = new Set<string>();
@@ -132,8 +148,9 @@ function clearPrivate() {
 function failed(cause: unknown) {
   const failure = cause as Failure;
   if (stopped || failure.code === 'Cancelled') return;
-  if (failure.code === 'RateLimited') { retryAt = Date.now() + 60000; error = 'Community request limit reached. Background sync will retry in one minute.'; return; }
-  if (['AccessDenied', 'Unauthenticated', 'IdentityMismatch', 'ProtocolMismatch', 'CredentialStorage'].includes(failure.code)) {
+  failureCode = failure.code || 'Unavailable';
+  if (failure.code === 'RateLimited') { cooldown(failure); error = 'Community request limit reached. Requests are paused until the retry time.'; return; }
+  if (['AccessDenied', 'Unauthenticated', 'IdentityMismatch', 'ProtocolMismatch', 'CredentialStorage', 'TlsFailure', 'ReplacementPending'].includes(failure.code)) {
     clearPrivate(); retrySend = undefined; retryTopic = undefined; connected = false; cursor = '';
     error = failure.code === 'AccessDenied' ? 'Access changed. Private views were cleared. Reconnect to load what you can access.' : failure.message;
   } else if (!failure.code || ['Unavailable', 'InvalidResponse', 'Redirect'].includes(failure.code)) {
@@ -146,7 +163,7 @@ function failed(cause: unknown) {
   } else error = failure.message || String(cause);
 }
 async function action<T>(work: () => Promise<T>): Promise<T | undefined> {
-  if (busy) return;
+  if (busy || Date.now() < retryAt) return;
   busy = true; error = ''; notice = '';
   while (refreshing) await new Promise(resolve => setTimeout(resolve, 20));
   try { return await work(); } catch (cause) { failed(cause); } finally { busy = false; }
@@ -166,7 +183,7 @@ async function loadLists(chat = chatPage, forum = spacePage) {
 async function connect() {
   await action(async () => {
     clearPrivate(); cursor = await request<string>('begin');
-    settings = await loadSettings(); await loadLists(); connected = true; settingsKey++;
+    settings = await loadSettings(); await loadLists(); connected = true; failureCode = ''; settingsKey++;
   });
 }
 async function loadMessages(target: WindowPosition = position) {
@@ -232,6 +249,7 @@ async function navigateList(kind: 'chat' | 'space' | 'topic', direction: 'next' 
   });
 }
 export async function activate() {
+  checkCooldown();
   if (busy) throw { code:'Busy', message:'This community is finishing an action. Try switching again shortly.' };
   if (!connected) { await connect(); return; }
   while (refreshing) await new Promise(resolve => setTimeout(resolve,20));
@@ -341,22 +359,38 @@ async function confirmHide() {
   if (!hideTarget) return;
   await action(async () => { await request('hide', {id:hideTarget!.base.id,revision:hideTarget!.base.revision}); hideTarget = undefined; await loadMessages(); await tick(); document.getElementById(headingId)?.focus(); });
 }
+async function searchTimezones(search: string) {
+  try { return await request<string[]>('timezones', {search}); }
+  catch (cause) {
+    if (['AccessDenied','Unauthenticated','IdentityMismatch','TlsFailure','ProtocolMismatch','CredentialStorage','Unavailable'].includes((cause as Failure).code)) failed(cause);
+    throw cause;
+  }
+}
+async function saveSettings(op: string, fields: Record<string, unknown>): Promise<Settings> {
+  if (busy) throw {code:'Busy',message:'Wait for the current request to finish.'};
+  checkCooldown(); busy = true;
+  while (refreshing) await new Promise(resolve => setTimeout(resolve,20));
+  try { const saved = await request<Settings>(op, fields); settings = saved; return saved; }
+  catch (cause) { if (!['Conflict','InvalidInput'].includes((cause as Failure).code)) failed(cause); throw cause; }
+  finally { busy = false; }
+}
 async function saveProfile(revision: number, name: string, avatar: string) {
-  return action(async () => { const saved = await request<Settings>('save_profile', { revision, name, avatar }); settings = saved; notice = 'Profile saved.'; return saved; });
+  return saveSettings('save_profile', {revision,name,avatar});
 }
 async function savePreferences(revision: number, timezone: string, theme: string, level: string) {
-  return action(async () => { const saved = await request<Settings>('save_preferences', { revision, timezone, theme, level }); settings = saved; notice = 'Preferences saved.'; await loadLists(); return saved; });
+  return saveSettings('save_preferences', {revision,timezone,theme,level});
 }
 async function poll() {
   if (!connected || busy || refreshing || stopped || Date.now() < retryAt) return;
   refreshing = true;
+  if (failureCode === 'RateLimited') { failureCode = ''; error = ''; }
   try {
     // Serialize bounded catch-up batches. Never queue overlapping polls.
     const changes = await request<Changes>('changes', { cursor });
     cursor = changes.cursor;
     if (changes.items.some(c => c.kind === 'access_lost')) {
       clearPrivate(); retrySend = undefined; retryTopic = undefined; connected = false; cursor = '';
-      error = 'Access changed. Private views were cleared. Reconnect to continue.'; return;
+      failureCode = 'AccessDenied'; error = 'Access changed. Private views were cleared. Reload to continue.'; return;
     }
     if (changes.items.some(c => c.kind === 'settings_changed')) settings = await loadSettings();
     await loadLists();
@@ -397,8 +431,8 @@ $effect(() => { onstatus(connected, notice); ontheme(settings?.theme || 'system'
 let typingAt = 0;
 function typing() { typingAt = Date.now(); if (!editing) composeStatus = ''; }
 onMount(() => {
-  connect(); const interval = setInterval(poll, 1500);
-  return () => { stopped = true; generation++; clearInterval(interval); };
+  connect(); const interval = setInterval(poll, 1500); const clock = setInterval(() => { if (now < retryAt) now = Date.now(); }, 500);
+  return () => { stopped = true; generation++; clearInterval(interval); clearInterval(clock); };
 });
 </script>
 
@@ -407,48 +441,49 @@ onMount(() => {
     <span class:online={connected} class="connection" role="status">{connected ? 'Connected' : 'Disconnected'}</span>
   </header>
   <nav class="tabs" aria-label="Applications">
-    {#each ['chat', 'forum', 'settings'] as item}<button aria-current={tab === item ? 'page' : undefined} disabled={!connected || busy} onclick={() => switchTab(item as typeof tab)}>{item === 'chat' ? 'Chat' : item === 'forum' ? 'Forum' : 'Settings'}</button>{/each}
+    {#each ['chat', 'forum', 'settings'] as item}<button aria-current={tab === item ? 'page' : undefined} disabled={!connected || busy || waiting} onclick={() => switchTab(item as typeof tab)}>{item === 'chat' ? 'Chat' : item === 'forum' ? 'Forum' : 'Settings'}</button>{/each}
     {#if settings}<span class="identity">{settings.profile.display_name} <small>{settings.profile.kind}</small></span>{/if}
   </nav>
   {#if error}<div class="banner error" role="alert">{error}</div>{/if}
+  {#if waiting}<div class="banner" role="status">Requests paused. Retry after {new Date(retryAt).toLocaleTimeString()} <span aria-hidden="true">({Math.ceil((retryAt-now)/1000)} seconds)</span>.</div>{/if}
   {#if notice}<div class="banner" role="status">{notice}<button aria-label="Dismiss notice" onclick={() => notice = ''}>Dismiss</button></div>{/if}
-  {#if retrySend || retryTopic}<section class="banner" aria-label="Pending attempt"><div><strong>{busy ? 'Confirming attempt…' : 'Outcome unknown'}</strong><p>The attempt may already be saved. Retry confirms its original content and request key; it does not send your current draft.</p><p>{retrySend?.destination || retryTopic?.destination}: {(retrySend?.text || retryTopic?.text || '').slice(0,240)}</p><button disabled={busy || !connected} onclick={retryPending}>Retry pending action</button>{#if pendingError}<p role="alert">{pendingError}</p>{/if}{#if !connected}<p>Reconnect to confirm this attempt.</p>{/if}</div></section>{/if}
-  {#if discardOpen}<section class="banner" id={'confirmation-' + scope} tabindex="-1" role="alert"><div><p>Discard this {editing ? 'edit' : 'draft'}? This cannot be undone. A pending server attempt cannot be cancelled here.</p><button disabled={busy} onclick={discardDraft}>Confirm discard</button><button disabled={busy} onclick={keepDraft}>Keep draft</button></div></section>{/if}
-  {#if reloadOpen}<section class="banner" id={'confirmation-' + scope} tabindex="-1" role="alert"><div><p>Replace your edit text with the saved version? Copy your unsent changes first.</p><button disabled={busy} onclick={reloadEdit}>Confirm reload</button><button disabled={busy} onclick={keepDraft}>Keep editing</button></div></section>{/if}
-  {#if hideTarget}<section class="banner" id={'confirmation-' + scope} tabindex="-1" role="alert"><div><p>Hide this message for everyone? Commons has no undo for hiding.</p><button disabled={busy} onclick={confirmHide}>Confirm hide</button><button disabled={busy} onclick={keepDraft}>Keep message</button></div></section>{/if}
+  {#if retrySend || retryTopic}<section class="banner" aria-label="Pending attempt"><div><strong>{busy ? 'Confirming attempt…' : 'Outcome unknown'}</strong><p>The attempt may already be saved. Retry confirms its original content and request key; it does not send your current draft.</p><p>{retrySend?.destination || retryTopic?.destination}: {(retrySend?.text || retryTopic?.text || '').slice(0,240)}</p><button disabled={busy || !connected || waiting} onclick={retryPending}>Retry pending action</button>{#if pendingError}<p role="alert">{pendingError}</p>{/if}{#if !connected}<p>Reconnect to confirm this attempt.</p>{/if}</div></section>{/if}
+  {#if discardOpen}<section class="banner" id={'confirmation-' + scope} tabindex="-1" role="alert"><div><p>Discard this {editing ? 'edit' : 'draft'}? This cannot be undone. A pending server attempt cannot be cancelled here.</p><button disabled={busy || waiting} onclick={discardDraft}>Confirm discard</button><button disabled={busy || waiting} onclick={keepDraft}>Keep draft</button></div></section>{/if}
+  {#if reloadOpen}<section class="banner" id={'confirmation-' + scope} tabindex="-1" role="alert"><div><p>Replace your edit text with the saved version? Copy your unsent changes first.</p><button disabled={busy || waiting} onclick={reloadEdit}>Confirm reload</button><button disabled={busy || waiting} onclick={keepDraft}>Keep editing</button></div></section>{/if}
+  {#if hideTarget}<section class="banner" id={'confirmation-' + scope} tabindex="-1" role="alert"><div><p>Hide this message for everyone? Commons has no undo for hiding.</p><button disabled={busy || waiting} onclick={confirmHide}>Confirm hide</button><button disabled={busy || waiting} onclick={keepDraft}>Keep message</button></div></section>{/if}
   {#if !connected}
-    <main class="welcome"><p class="eyebrow">{remote ? 'YOUR COMMUNITY' : 'YOUR LOCAL WORKSPACE'}</p><h1>Conversations belong here.</h1><p>{remote ? 'Connect to your community using its saved device session.' : 'Commons connects to the collaboration service using your Linux account.'}</p><button class="primary" disabled={busy} onclick={connect}>{busy ? 'Connecting…' : 'Reconnect'}</button></main>
+    <main class="welcome"><p class="eyebrow">{remote ? 'YOUR COMMUNITY' : 'YOUR LOCAL WORKSPACE'}</p><h1>{failureCode ? recovery.title : 'Opening your community'}</h1><p>{failureCode ? recovery.message : 'Checking your session and available conversations…'}</p><button class="primary" disabled={busy || waiting} onclick={() => recovery.action === 'settings' && remote ? onrecover() : connect()}>{busy ? 'Connecting…' : recovery.label}</button></main>
   {:else if tab === 'settings' && settings}
-    <main>{#key settingsKey}<SettingsView {settings} {busy} {saveProfile} {savePreferences} reload={() => action(async () => { settings = await loadSettings(); settingsKey++; })} />{/key}</main>
+    <main>{#key settingsKey}<SettingsView headingId={'settings-title-' + scope} {settings} {active} busy={busy || waiting} {saveProfile} {savePreferences} {searchTimezones} reload={() => action(async () => { settings = await loadSettings(); settingsKey++; await tick(); document.getElementById('settings-title-' + scope)?.focus(); })} />{/key}</main>
   {:else}
     <div class="workspace">
       <aside aria-label={tab === 'chat' ? 'Channels' : 'Forum spaces'}>
         <p class="eyebrow">{tab === 'chat' ? 'CHANNELS' : 'FORUM SPACES'}</p>
         {#if tab === 'chat'}
-          {#each chats as chat}<button class="list-item" class:selected={selected?.id === chat.channel.id} aria-current={selected?.id === chat.channel.id ? 'page' : undefined} disabled={busy} onclick={() => selectConversation(chat.channel)}><span># {chat.channel.title}</span>{#if attention[chat.channel.id]?.attention_count}<span class="count">{attention[chat.channel.id].attention_count}{attention[chat.channel.id].attention_capped ? '+' : ''}</span>{/if}</button>{/each}
+          {#each chats as chat}<button class="list-item" class:selected={selected?.id === chat.channel.id} aria-current={selected?.id === chat.channel.id ? 'page' : undefined} disabled={busy || waiting} onclick={() => selectConversation(chat.channel)}><span># {chat.channel.title}</span>{#if attention[chat.channel.id]?.attention_count}<span class="count">{attention[chat.channel.id].attention_count}{attention[chat.channel.id].attention_capped ? '+' : ''}</span>{/if}</button>{/each}
           {#if !chats.length}<p class="muted">No channels are available to you yet. Ask an administrator to add you.</p>{/if}
-          <div class="pagination"><button disabled={busy || !chatHistory.length} onclick={() => navigateList('chat','previous')}>Previous channels</button><button disabled={busy || !chatCursor} onclick={() => navigateList('chat','next')}>Next channels</button>{#if chatPage}<button disabled={busy} onclick={() => navigateList('chat','first')}>First channels</button>{/if}</div>
+          <div class="pagination"><button disabled={busy || !chatHistory.length || waiting} onclick={() => navigateList('chat','previous')}>Previous channels</button><button disabled={busy || !chatCursor || waiting} onclick={() => navigateList('chat','next')}>Next channels</button>{#if chatPage}<button disabled={busy || waiting} onclick={() => navigateList('chat','first')}>First channels</button>{/if}</div>
         {:else}
-          {#each spaces as item}<button class="list-item" class:selected={space?.id === item.id} aria-current={space?.id === item.id ? 'page' : undefined} disabled={busy} onclick={() => selectSpace(item)}>{item.title}</button>{/each}
+          {#each spaces as item}<button class="list-item" class:selected={space?.id === item.id} aria-current={space?.id === item.id ? 'page' : undefined} disabled={busy || waiting} onclick={() => selectSpace(item)}>{item.title}</button>{/each}
           {#if !spaces.length}<p class="muted">No forum spaces are available to you yet. Ask an administrator to add you.</p>{/if}
-          <div class="pagination"><button disabled={busy || !spaceHistory.length} onclick={() => navigateList('space','previous')}>Previous spaces</button><button disabled={busy || !spaceCursor} onclick={() => navigateList('space','next')}>Next spaces</button>{#if spacePage}<button disabled={busy} onclick={() => navigateList('space','first')}>First spaces</button>{/if}</div>
+          <div class="pagination"><button disabled={busy || !spaceHistory.length || waiting} onclick={() => navigateList('space','previous')}>Previous spaces</button><button disabled={busy || !spaceCursor || waiting} onclick={() => navigateList('space','next')}>Next spaces</button>{#if spacePage}<button disabled={busy || waiting} onclick={() => navigateList('space','first')}>First spaces</button>{/if}</div>
         {/if}
-        <button class="refresh" disabled={busy} onclick={() => action(async () => { await loadLists('', ''); chatPage = ''; spacePage = ''; chatHistory = []; spaceHistory = []; if (space) { const p = await page<Topic>('topics', { space: space.id }); topics = p.items; topicCursor = p.next_cursor; topicPage = ''; topicHistory = []; } })}>Refresh lists</button>
+        <button class="refresh" disabled={busy || waiting} onclick={() => action(async () => { await loadLists('', ''); chatPage = ''; spacePage = ''; chatHistory = []; spaceHistory = []; if (space) { const p = await page<Topic>('topics', { space: space.id }); topics = p.items; topicCursor = p.next_cursor; topicPage = ''; topicHistory = []; } })}>Refresh lists</button>
 
       </aside>
       <main class="conversation">
         {#if tab === 'forum' && space && !selected}
-          <div class="section-title"><div><p class="eyebrow">FORUM</p><h1 id={headingId} tabindex="-1">{space.title}</h1></div><button class="primary" disabled={busy} onclick={() => action(async () => { storeCurrent(); createOpen = !createOpen; if (createOpen) await restoreCurrent(); })}>New topic</button></div>
-          {#if createOpen}<form class="new-topic" onsubmit={event => { event.preventDefault(); openTopic(); }}><label>Topic title<input disabled={busy} bind:value={title} onkeydown={event => keyboard(event,true)} oncompositionstart={() => composing = true} oncompositionend={() => composing = false} required maxlength="200" /></label><label>Opening message<textarea disabled={busy} bind:value={opening} maxlength="16384" onkeydown={event => keyboard(event,true)} oncompositionstart={() => composing = true} oncompositionend={() => composing = false} required rows="5"></textarea></label><p role="status">{composeStatus}</p><p class="muted">Ctrl+Enter to create. Drafts last only until disconnect or app exit.</p><button type="button" disabled={busy} onclick={() => confirmation('discard')}>Discard topic draft</button><button class="primary" disabled={busy || !!retryTopic || !!retrySend}>Create topic</button></form>{/if}
-          {#each topics as item}<button class="topic-row" disabled={busy} onclick={() => selectConversation(item.conversation)}><strong>{item.conversation.title}</strong><span>{item.closed ? 'Closed' : 'Open'}</span></button>{/each}
+          <div class="section-title"><div><p class="eyebrow">FORUM</p><h1 id={headingId} tabindex="-1">{space.title}</h1></div><button class="primary" disabled={busy || waiting} onclick={() => action(async () => { storeCurrent(); createOpen = !createOpen; if (createOpen) await restoreCurrent(); })}>New topic</button></div>
+          {#if createOpen}<form class="new-topic" onsubmit={event => { event.preventDefault(); openTopic(); }}><label>Topic title<input disabled={busy} bind:value={title} onkeydown={event => keyboard(event,true)} oncompositionstart={() => composing = true} oncompositionend={() => composing = false} required maxlength="200" /></label><label>Opening message<textarea disabled={busy} bind:value={opening} maxlength="16384" onkeydown={event => keyboard(event,true)} oncompositionstart={() => composing = true} oncompositionend={() => composing = false} required rows="5"></textarea></label><p role="status">{composeStatus}</p><p class="muted">Ctrl+Enter to create. Drafts last only until disconnect or app exit.</p><button type="button" disabled={busy || waiting} onclick={() => confirmation('discard')}>Discard topic draft</button><button class="primary" disabled={busy || !!retryTopic || !!retrySend || waiting}>Create topic</button></form>{/if}
+          {#each topics as item}<button class="topic-row" disabled={busy || waiting} onclick={() => selectConversation(item.conversation)}><strong>{item.conversation.title}</strong><span>{item.closed ? 'Closed' : 'Open'}</span></button>{/each}
           {#if !topics.length}<p class="muted">Start the first discussion in this space.</p>{/if}
-          <div class="pagination"><button disabled={busy || !topicHistory.length} onclick={() => navigateList('topic','previous')}>Previous topics</button><button disabled={busy || !topicCursor} onclick={() => navigateList('topic','next')}>Next topics</button>{#if topicPage}<button disabled={busy} onclick={() => navigateList('topic','first')}>First topics</button>{/if}</div>
+          <div class="pagination"><button disabled={busy || !topicHistory.length || waiting} onclick={() => navigateList('topic','previous')}>Previous topics</button><button disabled={busy || !topicCursor || waiting} onclick={() => navigateList('topic','next')}>Next topics</button>{#if topicPage}<button disabled={busy || waiting} onclick={() => navigateList('topic','first')}>First topics</button>{/if}</div>
         {:else if selected}
           <div class="section-title"><div><p class="eyebrow">{selected.kind === 'channel' ? 'CHAT' : 'DISCUSSION'}</p><h1 id={headingId} tabindex="-1">{selected.title}</h1></div>
             <div class="toolbar">
-              {#if tab === 'forum'}<button disabled={busy} onclick={() => action(async () => { storeCurrent(); generation++; clearView(); locations.delete('forum'); await restoreCurrent(); await tick(); document.getElementById(headingId)?.focus(); })}>Back to topics</button>{/if}
-              {#if mute}<button disabled={busy} onclick={() => action(async () => { mute = await request<Mute>('mute', { id: selected!.id, revision: mute!.revision, muted: !mute!.muted }); await loadLists(); })}>{mute.muted ? 'Unmute' : 'Mute'}</button>{/if}
-              {#if topic && ['owner', 'moderator'].includes(selected.role)}<button disabled={busy} onclick={() => action(async () => { topic = await request<Topic>('close', { id: selected!.id, revision: topic!.revision, closed: !topic!.closed }); await loadMessages(); })}>{topic.closed ? 'Reopen topic' : 'Close topic'}</button>{/if}
+              {#if tab === 'forum'}<button disabled={busy || waiting} onclick={() => action(async () => { storeCurrent(); generation++; clearView(); locations.delete('forum'); await restoreCurrent(); await tick(); document.getElementById(headingId)?.focus(); })}>Back to topics</button>{/if}
+              {#if mute}<button disabled={busy || waiting} onclick={() => action(async () => { mute = await request<Mute>('mute', { id: selected!.id, revision: mute!.revision, muted: !mute!.muted }); await loadLists(); })}>{mute.muted ? 'Unmute' : 'Mute'}</button>{/if}
+              {#if topic && ['owner', 'moderator'].includes(selected.role)}<button disabled={busy || waiting} onclick={() => action(async () => { topic = await request<Topic>('close', { id: selected!.id, revision: topic!.revision, closed: !topic!.closed }); await loadMessages(); })}>{topic.closed ? 'Reopen topic' : 'Close topic'}</button>{/if}
             </div>
           </div>
           {#if topic?.closed}<p class="banner">This topic is closed to new replies.</p>{/if}
@@ -456,14 +491,14 @@ onMount(() => {
             {#each messages as message (message.base.id)}<Message disabled={busy} {message} profile={profiles[message.base.author_id]} references={messages} {profiles} timezone={settings?.timezone} own={message.base.author_id === settings?.profile.principal_id} moderator={['owner', 'moderator'].includes(selected.role)} onreply={topic?.closed ? undefined : composeReply} onedit={editMessage} onhide={hideMessage} />{/each}
             {#if !messagesLoaded}<p class="empty" role="status">{error ? 'Messages could not be loaded. Choose Latest to retry.' : 'Loading messages…'}</p>{:else if !messages.length}<p class="empty">No messages yet. Say hello.</p>{/if}
           </section>
-          <div class="pagination"><button disabled={busy || !hasOlder || !messages.length} onclick={() => navigateMessages('before')}>Older messages</button><button disabled={busy || !hasNewer || !messages.length} onclick={() => navigateMessages('after')}>Newer messages</button><button disabled={busy} onclick={() => navigateMessages('latest')}>Latest</button><button disabled={busy || !messagesLoaded || !messages.length} onclick={() => action(async () => { await request('read', { id: selected!.id, position: messages.at(-1)!.base.position }); await loadLists(); notice = 'Read through the displayed messages.'; })}>Mark shown messages read</button></div><p class="muted">Earlier messages will also be marked read.</p>
+          <div class="pagination"><button disabled={busy || !hasOlder || !messages.length || waiting} onclick={() => navigateMessages('before')}>Older messages</button><button disabled={busy || !hasNewer || !messages.length || waiting} onclick={() => navigateMessages('after')}>Newer messages</button><button disabled={busy || waiting} onclick={() => navigateMessages('latest')}>Latest</button><button disabled={busy || !messagesLoaded || !messages.length || waiting} onclick={() => action(async () => { await request('read', { id: selected!.id, position: messages.at(-1)!.base.position }); await loadLists(); notice = 'Read through the displayed messages.'; })}>Mark shown messages read</button></div><p class="muted">Earlier messages will also be marked read.</p>
           {#if selected.kind === 'channel'}<p class="activity" aria-live="polite">{activityUnavailable ? 'Live activity unavailable' : activity.filter(a => a.principal_id !== settings?.profile.principal_id && a.typing).length ? 'Someone is typing…' : `${activity.length} present`}</p>{/if}
           <form class="composer" onsubmit={event => { event.preventDefault(); send(); }}>
-            {#if editing}<p><strong>Editing message</strong><button disabled={busy} type="button" onclick={() => confirmation('reload')}>Reload saved message</button></p>{:else if reply}<p class="reply-preview">Replying to {preview || 'Loading reference…'} <button disabled={busy} type="button" onclick={() => { reply = ''; preview = ''; }}>Remove reply reference</button></p>{/if}
+            {#if editing}<p><strong>Editing message</strong><button disabled={busy || waiting} type="button" onclick={() => confirmation('reload')}>Reload saved message</button></p>{:else if reply}<p class="reply-preview">Replying to {preview || 'Loading reference…'} <button disabled={busy || waiting} type="button" onclick={() => { reply = ''; preview = ''; }}>Remove reply reference</button></p>{/if}
             <p role="status">{composeStatus}</p>
             <label for={composerId}>{editing ? 'Edit message' : 'Message'}</label><textarea disabled={busy} id={composerId} bind:value={draft} oninput={typing} onkeydown={event => keyboard(event)} oncompositionstart={() => composing = true} oncompositionend={() => composing = false} maxlength="16384" required rows="3" placeholder="Write something worth sharing…"></textarea>
             {#if selected.kind === 'channel' && !editing}<details><summary>Mention people</summary><fieldset><legend>People in this page of messages</legend>{#each Object.values(profiles).filter(p => p.principal_id !== settings?.profile.principal_id && p.kind !== 'system') as person}<label class="mention-choice"><input disabled={busy} type="checkbox" checked={mentions.split(',').includes(person.principal_id)} onchange={event => { const ids = new Set(mentions.split(',').filter(Boolean)); if (event.currentTarget.checked) ids.add(person.principal_id); else ids.delete(person.principal_id); mentions = [...ids].join(','); }} />{person.display_name} ({person.kind})</label>{/each}</fieldset><p class="muted">Recipients must still belong to the channel. Plain text names are not mentions.</p></details>{/if}
-            <div class="compose-footer"><span class="muted">Ctrl+Enter to submit. Drafts last only until disconnect or app exit.</span><button type="button" disabled={busy} onclick={() => confirmation('discard')}>{editing ? 'Discard edit' : 'Discard draft'}</button><button class="primary" disabled={busy || !draft.trim() || editUnknown || (!editing && (!!retrySend || !!retryTopic || !!topic?.closed))}>{busy ? 'Saving…' : editing ? 'Save edit' : 'Send message'}</button></div>
+            <div class="compose-footer"><span class="muted">Ctrl+Enter to submit. Drafts last only until disconnect or app exit.</span><button type="button" disabled={busy || waiting} onclick={() => confirmation('discard')}>{editing ? 'Discard edit' : 'Discard draft'}</button><button class="primary" disabled={busy || !draft.trim() || editUnknown || (!editing && (!!retrySend || !!retryTopic || !!topic?.closed)) || waiting}>{busy ? 'Saving…' : editing ? 'Save edit' : 'Send message'}</button></div>
           </form>
         {:else}<div class="welcome"><p class="eyebrow">MAKE ROOM FOR CONVERSATION</p><h1>{tab === 'chat' ? 'Keep the conversation going.' : 'Give ideas a place to grow.'}</h1><p>{tab === 'chat' ? 'Choose a channel to catch up or start something new.' : 'Choose a space to browse discussions and open a topic.'}</p></div>{/if}
       </main>

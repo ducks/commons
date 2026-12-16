@@ -688,6 +688,23 @@
           {
             "additionalProperties": false,
             "properties": {
+              "op": {
+                "const": "timezones",
+                "type": "string"
+              },
+              "search": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "search"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
               "id": {
                 "type": "string"
               },
@@ -1441,6 +1458,25 @@
               },
               "result": {
                 "$ref": "#/components/schemas/SettingsOptions"
+              }
+            },
+            "required": [
+              "op",
+              "result"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "op": {
+                "const": "timezones",
+                "type": "string"
+              },
+              "result": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [

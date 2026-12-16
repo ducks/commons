@@ -109,6 +109,6 @@ def run(alice, bob, cli, seed):
     cli('alice','set-member',first['id'],seed['bob']['principal_id'],'none')
     bob.has('Access changed')
     cli('alice','set-member',first['id'],seed['bob']['principal_id'],'member')
-    bob.click('Reconnect'); bob.click('Chat'); bob.click('# Compose workshop')
+    bob.click('Reload available conversations'); bob.click('Chat'); bob.click('# Compose workshop')
     bob.wait("document.querySelector('.composer textarea')?.value === ''")
     print('Native composing: separate drafts/edits, revision conflict, authorized reply, keyboard/IME, hidden reference, explicit discard, topic closure and access-loss clearing passed', flush=True)

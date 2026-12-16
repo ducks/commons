@@ -120,6 +120,7 @@ pub trait Collaboration {
     ) -> Result<UserSettings, AccessError>;
     fn get_profile(&self, principal_id: &str) -> Result<Profile, AccessError>;
     fn get_settings_options(&self) -> Result<SettingsOptions, AccessError>;
+    fn find_timezones(&self, search: &str) -> Result<Vec<String>, AccessError>;
     fn get_conversation_preferences(
         &self,
         conversation_id: &str,

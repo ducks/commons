@@ -12,7 +12,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::sync::Mutex;
 
@@ -20,6 +20,7 @@ fn fail(code: &'static str, message: &str) -> Failure {
     Failure {
         code,
         message: message.into(),
+        retry_after_seconds: None,
     }
 }
 fn unavailable() -> Failure {
@@ -27,6 +28,37 @@ fn unavailable() -> Failure {
         "Unavailable",
         "Could not reach this community over verified HTTPS. Check its address, certificate and network connection.",
     )
+}
+fn rate_limited(seconds: u64) -> Failure {
+    Failure {
+        code: "RateLimited",
+        message: "The community is limiting requests. Wait before trying again.".into(),
+        retry_after_seconds: Some(seconds),
+    }
+}
+fn transport(error: reqwest::Error) -> Failure {
+    use std::error::Error;
+    let mut cause = error.source();
+    while let Some(value) = cause {
+        if value
+            .to_string()
+            .to_ascii_lowercase()
+            .contains("certificate")
+        {
+            return fail(
+                "TlsFailure",
+                "The community's HTTPS certificate could not be verified. Ask its administrator to fix the certificate or address.",
+            );
+        }
+        cause = value.source();
+    }
+    unavailable()
+}
+fn retry_seconds(value: Option<&str>) -> u64 {
+    value
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|s| *s <= 86400)
+        .unwrap_or(60)
 }
 fn storage() -> Failure {
     fail(
@@ -137,6 +169,7 @@ pub struct Connections {
     client: Client,
     entries: Mutex<BTreeMap<String, Arc<Remote>>>,
     administration: Mutex<()>,
+    cooldowns: Mutex<BTreeMap<String, Instant>>,
 }
 pub fn origin(address: &str) -> Result<String, Failure> {
     https_origin(address).map_err(|message| fail("InvalidInput", message))
@@ -291,6 +324,7 @@ impl Connections {
             client,
             entries: Mutex::new(entries),
             administration: Mutex::new(()),
+            cooldowns: Mutex::new(BTreeMap::new()),
         })
     }
     async fn persist(&self) -> Result<(), Failure> {
@@ -317,6 +351,18 @@ impl Connections {
         token: Option<&str>,
         body: Option<Value>,
     ) -> Result<Value, Failure> {
+        {
+            let mut cooldowns = self.cooldowns.lock().await;
+            let now = Instant::now();
+            cooldowns.retain(|_, until| *until > now);
+            if let Some(until) = cooldowns.get(origin) {
+                return Err(rate_limited(until.duration_since(now).as_secs() + 1));
+            }
+            // Bound inspection of arbitrary new origins without evicting active delays.
+            if cooldowns.len() >= 64 {
+                return Err(rate_limited(60));
+            }
+        }
         let mut request = self.client.request(method, format!("{origin}{path}"));
         if let Some(token) = token {
             request = request.bearer_auth(token);
@@ -324,8 +370,24 @@ impl Connections {
         if let Some(body) = body {
             request = request.json(&body);
         }
-        let mut response = request.send().await.map_err(|_| unavailable())?;
+        let mut response = request.send().await.map_err(transport)?;
         let status = response.status();
+        if status.as_u16() == 429 {
+            let seconds = retry_seconds(
+                response
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|h| h.to_str().ok()),
+            );
+            let until = Instant::now() + Duration::from_secs(seconds);
+            self.cooldowns
+                .lock()
+                .await
+                .entry(origin.into())
+                .and_modify(|previous| *previous = (*previous).max(until))
+                .or_insert(until);
+            return Err(rate_limited(seconds));
+        }
         if status.is_redirection() {
             return Err(fail(
                 "Redirect",
@@ -423,6 +485,14 @@ impl Connections {
             ));
         }
         let node = self.verify(&remote.info).await?;
+        if matches!(&request, Request::Timezones { .. })
+            && !node.capabilities.iter().any(|c| c == "timezones")
+        {
+            return Err(fail(
+                "Unsupported",
+                "Timezone search needs a community server update. You can keep your current timezone or enter its exact name.",
+            ));
+        }
         if matches!(&request, Request::MessageWindow { .. })
             && !node.capabilities.iter().any(|c| c == "message_windows")
         {
@@ -1228,6 +1298,47 @@ mod tests {
         );
         assert!(blocked.removed.load(Ordering::SeqCst));
         std::fs::remove_dir_all(directory).unwrap();
+    }
+    #[tokio::test]
+    async fn cooldown_rejects_requests_before_connecting_and_expires() {
+        let store =
+            Connections::new(std::env::temp_dir().join("commons-unused-cooldown-test.json"))
+                .unwrap();
+        let address = "https://127.0.0.1:1";
+        store
+            .cooldowns
+            .lock()
+            .await
+            .insert(address.into(), Instant::now() + Duration::from_secs(2));
+        let error = store
+            .exchange(address, Method::GET, "/v1/node", None, None)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "RateLimited");
+        assert!((1..=2).contains(&error.retry_after_seconds.unwrap()));
+        let other = store
+            .exchange("https://127.0.0.1:2", Method::GET, "/v1/node", None, None)
+            .await
+            .unwrap_err();
+        assert_eq!(other.code, "Unavailable");
+        store
+            .cooldowns
+            .lock()
+            .await
+            .insert(address.into(), Instant::now());
+        assert_eq!(
+            store
+                .exchange(address, Method::GET, "/v1/node", None, None)
+                .await
+                .unwrap_err()
+                .code,
+            "Unavailable"
+        );
+        assert_eq!(retry_seconds(Some("2")), 2);
+        assert_eq!(retry_seconds(Some("0")), 0);
+        for value in [None, Some("bad"), Some("-1"), Some("86401")] {
+            assert_eq!(retry_seconds(value), 60);
+        }
     }
     #[test]
     fn rejects_unsafe_origins() {

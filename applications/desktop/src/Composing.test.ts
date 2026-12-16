@@ -13,7 +13,7 @@ function fixture() {
   vi.mocked(request).mockImplementation(async (op, fields:any) => {
     state.calls.push({op,fields});
     if (state.denied) throw {code:'AccessDenied'};
-    if (['send','edit','open_topic'].includes(op) && state.failure) throw {code:state.failure,message:'Rejected operation'};
+    if (['send','edit','open_topic'].includes(op) && state.failure) throw {code:state.failure,message:'Rejected operation',retry_after_seconds:0};
     if (op==='settings') return {profile:{principal_id:state.principal,display_name:'Alice',kind:'human',avatar:'circle'},revision:1,timezone:'UTC',theme:'light',notification_level:'all'};
     if (op==='conversation') return conversation(fields.id);
     if (op==='topic') return {conversation:conversation('topic'),closed:state.closed,revision:1};
@@ -27,7 +27,7 @@ function fixture() {
     return null;
   });
   const view = render(Workspace);
-  async function click(name:string) { const button=await view.findByRole('button',{name}); await waitFor(()=>expect((button as HTMLButtonElement).disabled).toBe(false)); await fireEvent.click(button); await waitFor(() => { const reconnect=view.queryByRole('button',{name:'Reconnect'}); if (reconnect) expect((reconnect as HTMLButtonElement).disabled).toBe(false); else expect(view.container.querySelector('.tabs button:disabled')).toBeNull(); }); }
+  async function click(name:string) { const button=await view.findByRole('button',{name}); await waitFor(()=>expect((button as HTMLButtonElement).disabled).toBe(false)); await fireEvent.click(button); await waitFor(() => { const reconnect=view.container.querySelector('.welcome button'); if (reconnect) expect((reconnect as HTMLButtonElement).disabled).toBe(false); else expect(view.container.querySelector('.tabs button:disabled')).toBeNull(); }); }
   async function input(value:string,label='Message') { const element=await view.findByLabelText(label) as HTMLTextAreaElement; await waitFor(()=>expect(element.disabled).toBe(false)); await fireEvent.input(element,{target:{value}}); return element; }
   return {state,view,click,input};
 }
@@ -43,7 +43,7 @@ it('restores new and edit drafts separately, reauthorizes and discards explicitl
   await click('Discard edit'); await click('Confirm discard');
   expect((view.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Unsent new message');
   await click('Settings'); state.denied=true; await click('Chat'); await view.findByText(/Access changed/);
-  state.denied=false; await click('Reconnect'); await click('# one'); expect((view.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
+  state.denied=false; await click('Reload available conversations'); await click('# one'); expect((view.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
 });
 it('retries the exact unknown attempt without sending or clearing a newer draft', async () => {
   const {state,view,click,input}=fixture();
@@ -120,6 +120,6 @@ it('reauthorizes a forum space before restoring an unsent topic draft', async ()
   await click('Settings'); state.revokedSpace=true; await click('Forum');
   await view.findByText(/Access changed/);
   expect(view.queryByLabelText('Opening message')).toBeNull();
-  state.revokedSpace=false; await click('Reconnect'); await click('Forum'); await click('Ideas'); await click('New topic');
+  state.revokedSpace=false; await click('Reload available conversations'); await click('Forum'); await click('Ideas'); await click('New topic');
   expect((view.getByLabelText('Opening message') as HTMLTextAreaElement).value).toBe('');
 });

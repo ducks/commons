@@ -7,7 +7,7 @@ backup = "Retain the preceding qualified slice; do not weaken authorization, ide
 id = "022-recovery"
 status = "in-progress"
 depends_on = ["021-composing"]
-branch = "feat/recovery"
+branch = "feat/recovery-guidance"
 spec = ".arf/UX.md"
 acceptance = ["Outage, rate limit, locked keyring, expired/revoked credentials, identity mismatch and access loss have distinct actionable states","Pairing replacement verifies pinned node/community and returned principal before installing the credential","Interrupted enrollment/keyring replacement and lost responses cannot silently change accounts or mix workspace state","Removal confirmation distinguishes local cleanup from confirmed remote revocation and supports incomplete-cleanup retry","Community profile/preferences and device connection settings are distinct; supported timezone selection and conflict recovery are understandable"]
 validation = ["Real service and keyring fault/restart tests with credential redaction checks","Native keyboard recovery, identity mismatch and cross-community isolation scenarios with screenshots"]
@@ -24,3 +24,5 @@ vm_outputs = ["/nix/store/n34p2h5hp6knh6aaahisf9r8dv3kfz9a-vm-test-run-commons-d
 screenshots = ["result-desktop-connections-test/screenshots/commons-screenshots/recovery-pending-narrow.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-same-account.png", "result-desktop-connections-test/screenshots/commons-screenshots/recovery-cleanup-complete.png"]
 qualification_notes = ["Fixed fixture reuse of an already-consumed control invitation and waited for the visible composer after asynchronous navigation", "The test CA now includes keyCertSign/cRLSign for Python strict certificate verification", "Observed a GNOME Keyring startup crash; the fixture now waits for the unlocked collection after restarting it", "The final test command was interrupted after both successful results were emitted; a cached rerun confirmed both derivations and exit 0"]
 limitations = ["022 remains in progress: distinct failure guidance, Retry-After handling and supported timezone/settings conflict UX are not implemented", "Crash-boundary tests construct persisted states using real server sessions and keyring entries; they do not simulate power loss", "Recovery banners may be above the viewport after keyboard confirmation; contextual feedback/focus placement belongs in the next recovery part", "GNOME Keyring daemon stability remains an environment qualification caveat", "Full accessibility and human usability qualification remain 023"]
+
+guidance_status = "Implementation and unit checks in progress; native qualification pending"
