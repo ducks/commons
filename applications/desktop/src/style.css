@@ -8,6 +8,7 @@ button:hover:not(:disabled) { background:var(--tint); border-color:var(--accent)
 button.primary { background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:650; }
 button.primary:hover:not(:disabled) { filter:brightness(.9); background:var(--accent); }
 :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.settings-panel :focus { scroll-margin:8px; }
 .topbar { min-height:76px; flex-wrap:wrap; display:flex; align-items:center; justify-content:space-between; padding:14px 28px; border-bottom:1px solid var(--line); gap:12px; }
 .brand { display:flex; gap:14px; align-items:center; } .brand strong { font-size:1.25rem; letter-spacing:-.04em; } .brand .muted { font-size:.8rem; margin-left:12px; }
 .mark { display:grid; place-items:center; background:var(--accent); color:var(--bg); width:32px; height:32px; border-radius:10px; font:bold 27px Georgia,serif; }

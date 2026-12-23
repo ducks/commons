@@ -16,6 +16,16 @@ def contrast(a, b):
     return (high + .05) / (low + .05)
 
 
+def focus_ring_visible(app):
+    app.wait("""(() => {
+      const e = document.activeElement, s = getComputedStyle(e), r = e.getBoundingClientRect();
+      const width = parseFloat(s.outlineWidth), extent = width + Math.max(0, parseFloat(s.outlineOffset));
+      return width > 0 && s.outlineStyle !== 'none' &&
+        r.top - extent >= -1 && r.left - extent >= -1 &&
+        r.bottom + extent <= innerHeight + 1 && r.right + extent <= innerWidth + 1;
+    })()""")
+
+
 def run(app):
     results = []
     for theme in ('light', 'system', 'dark'):
@@ -43,7 +53,7 @@ def run(app):
     app.wait('innerWidth <= 800 && document.documentElement.scrollWidth <= innerWidth + 1')
     assert app.js("return parseFloat(getComputedStyle(document.documentElement).fontSize)") >= 32
     app.js("Array.from(document.querySelectorAll('button')).find(e=>e.textContent==='Save preferences').focus()")
-    app.wait("document.activeElement.getBoundingClientRect().top >= -1 && document.activeElement.getBoundingClientRect().bottom <= innerHeight + 1")
+    focus_ring_visible(app)
     app.screenshot('settings-dark-200-percent')
     app.js("document.documentElement.style.fontSize=''")
     app.call('POST', '/window/rect', {'width':1100, 'height':760})
