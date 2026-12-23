@@ -109,10 +109,34 @@ buttons with button roles). Eleven enabled settings controls per theme were meas
 Inspected `settings-contrast-dark.png`, `settings-conflict-recovery.png` and
 `settings-dark-200-percent.png`: dark selects are legible; conflict feedback text
 is visible and focused; the scaled save action and text fit without horizontal
-scrolling. The conflict paragraph sits at the top viewport edge and its outer
-focus outline is cropped there. Broader focus visibility, whole-app contrast,
+scrolling. In that initial run, the conflict paragraph sat at the top viewport edge and its
+outer focus outline was cropped. The follow-up below resolves this observed defect. Broader focus visibility, whole-app contrast,
 spoken announcements and actual screen-reader navigation remain human audit work.
 These results do not claim full accessibility conformance.
+
+## Focus clearance follow-up
+
+Branch: `feat/settings-focus-clearance`, based on merged `0625ea9`.
+The previous screenshot exposed a clipped focus outline even though the feedback
+text fit. Settings focus targets now reserve eight pixels of scroll margin for
+the three-pixel outline and its three-pixel offset. Native checks measure the
+computed outer outline against all four viewport edges, rather than checking
+only the element rectangle. The conflict case is also repeated at 200% root text
+size in an 800x600 window, preserving the stale form edits and server revision.
+
+Renderer check, 32 tests and production build passed. The native build completed
+successfully after the interrupted session: `make desktop-vm-test`, 168.00 seconds.
+Output: `/nix/store/0xji81mdfvnqlv1aa5xd14mlsyp3p5ps-vm-test-run-commons-desktop`.
+Log: `/tmp/commons-focus-clearance-vm.log`.
+
+Reviewed on 2026-12-23: `settings-conflict-recovery.png` and
+`settings-conflict-200-percent.png` in that output's `screenshots/commons-screenshots`
+directory both show the complete focus outline inside the viewport. The full
+local suite also retained settings conflict/reload, AT-SPI, outage recovery,
+large-history navigation and composing coverage. The existing remote/service
+qualification belongs to the preceding pass; those suites were not rerun for
+this settings-only CSS change.
+The wider human accessibility audit and participant trials remain pending.
 
 ## First-time participant trials
 
